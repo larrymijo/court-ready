@@ -127,12 +127,12 @@ export function isNonHardKind(kind: ExerciseKind): boolean {
 /** Hard sets of a workout in a phase: care drills, drills, stretches and skipped items don't count. */
 export function workoutHardSets(
   workout: GymWorkout,
-  getExercise: (id: string) => ExerciseDef,
+  getExercise: (id: string) => ExerciseDef | undefined,
   opts: { phase: PhaseId; gameMode?: boolean },
 ): number {
   return workout.items.reduce((sum, item) => {
     const ex = getExercise(item.exerciseId);
-    if (isNonHardKind(ex.kind)) return sum;
+    if (!ex || isNonHardKind(ex.kind)) return sum;
     const p = prescribeItem(item, ex, workout, opts);
     return p.skip ? sum : sum + p.sets;
   }, 0);

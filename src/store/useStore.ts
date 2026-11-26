@@ -6,8 +6,9 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { examplePlan, examplePlans } from '@/data/plan-templates';
 import { STORE_KEY } from '@/lib/channel';
 import { isISODate, isoFromTimestamp, mondayOfISO, parseISODate, todayISO } from '@/lib/dates';
-import { findExercise, isLoggableExercise, makeCustomExercise, readCustomExercises, type CustomExerciseInput } from '@/lib/exerciseCatalog';
+import { defaultRest, findExercise, isLoggableExercise, makeCustomExercise, readCustomExercises, type CustomExerciseInput } from '@/lib/exerciseCatalog';
 import { uid } from '@/lib/id';
+import { addExercisesToWorkout, copyPlan, newPlan, newPlanId, removeWorkoutItem, validatePlan } from '@/lib/planEdit';
 import { lastPerformance } from '@/lib/progression';
 import { buildSportRecord, insertNewestFirst, minutesBetween, type SportPlanLink } from '@/lib/sportSession';
 import { detectPRs } from '@/lib/stats';
@@ -18,7 +19,6 @@ import type {
   Plan,
   PlanState,
   RoutineId,
-  RoutineItem,
   Settings,
   SportId,
   Workout,
@@ -31,6 +31,7 @@ import {
   buildPlanWorkout,
   deletePlanData,
   emptyWorkoutPosition,
+  isPlanShaped,
   missingExamples,
   normalizePlanData,
   syncProgramStart,
@@ -89,8 +90,10 @@ interface State {
   activeSport: ActiveSport | null;
   body: BodyEntry[];
   rest: RestState | null;
-  /** Saved plans: the examples and, later, your own. There is always at least one. */
+  /** Saved plans, including edited examples. There is always at least one. */
   plans: Plan[];
+  /** Unpublished edits survive a reload and stay out of exported backups. */
+  planDraft: Plan | null;
   customExercises: ExerciseDef[];
   /** Always the id of one of `plans`. */
   activePlanId: string;
@@ -113,6 +116,7 @@ interface State {
   addExercise: (exerciseId: string) => void;
   addExercises: (exerciseIds: string[]) => number;
   addPlanExercises: (planId: string, workoutId: string, exerciseIds: string[]) => number;
+  addDraftExercises: (workoutId: string, exerciseIds: string[]) => number;
   createCustomExercise: (input: CustomExerciseInput) => { ok: true; id: string } | { ok: false; error: string };
   removeCustomExercise: (id: string) => boolean;
   removeExercise: (workoutExerciseId: string) => void;
@@ -175,6 +179,11 @@ interface State {
   updateSettings: (patch: Partial<Settings>) => void;
   /** Sets the Monday of a plan's week 1. For Court-Ready, also settings.programStart. */
   setPlanStart: (planId: string, startISO: string) => void;
+  beginPlanDraft: (sourceId?: string, copy?: boolean) => boolean;
+  setPlanDraft: (plan: Plan) => void;
+  discardPlanDraft: () => void;
+  savePlanDraft: () => boolean;
+  resetExamplePlan: (id: string) => boolean;
   /**
    * Makes a saved plan the active one; false if it isn't saved (or the date is not YYYY-MM-DD). The plan
    * left keeps its week (leftAtWeek). 'continue' returns to the week a plan was left in (a plan never
@@ -215,6 +224,7 @@ type Saved = Pick<
   | 'body'
   | 'rest'
   | 'plans'
+  | 'planDraft'
   | 'customExercises'
   | 'activePlanId'
   | 'planState'
@@ -266,11 +276,12 @@ function defaultSettings(programStart: string = mondayOfISO(todayISO())): Settin
  * when nothing is saved, so these are the plan defaults the upgrade would give, with one start
  * date for both Court-Ready and the old settings field.
  */
-function defaultData(): Pick<Saved, 'settings' | 'plans' | 'activePlanId' | 'planState' | 'customExercises'> {
+function defaultData(): Pick<Saved, 'settings' | 'plans' | 'planDraft' | 'activePlanId' | 'planState' | 'customExercises'> {
   const start = mondayOfISO(todayISO());
   return {
     settings: defaultSettings(start),
     plans: examplePlans(),
+    planDraft: null,
     customExercises: [],
     activePlanId: 'court-ready',
     planState: { 'court-ready': { start } },
@@ -288,11 +299,6 @@ function courtReadyPlan(plans: Plan[]): Plan {
 
 function newSet(weight: number | null): WorkoutSet {
   return { id: uid(), type: 'normal', weight, reps: null, rir: null, done: false };
-}
-
-function defaultRest(ex: ExerciseDef): number {
-  if (ex.kind === 'care') return 30;
-  return ex.isolation ? 75 : 120;
 }
 
 function freeExercise(ex: ExerciseDef, workouts: Workout[]): WorkoutExercise {
@@ -435,15 +441,24 @@ export const useStore = create<State>()(
       },
 
       removeCustomExercise: (id) => {
-        const { customExercises, plans } = get();
+        const { customExercises, plans, planDraft } = get();
         const exercise = customExercises.find((ex) => ex.id === id && !ex.archived);
         if (!exercise) return false;
+        let updatedDraft = planDraft;
+        if (planDraft) {
+          for (const workout of planDraft.workouts) {
+            for (const item of workout.items) {
+              if (updatedDraft && item.exerciseId === id) updatedDraft = removeWorkoutItem(updatedDraft, workout.id, item.key);
+            }
+          }
+        }
         set({
           customExercises: customExercises.map((ex) => ex === exercise ? { ...ex, archived: true } : ex),
           plans: plans.map((plan) => ({
             ...plan,
             workouts: plan.workouts.map((w) => ({ ...w, items: w.items.filter((item) => item.exerciseId !== id) })),
           })),
+          planDraft: updatedDraft,
         });
         return true;
       },
@@ -462,27 +477,18 @@ export const useStore = create<State>()(
       addPlanExercises: (planId, workoutId, exerciseIds) => {
         const { plans, customExercises } = get();
         const plan = plans.find((p) => p.id === planId);
-        const workout = plan?.workouts.find((w) => w.id === workoutId);
-        if (!workout) return 0;
-        const existing = new Set(workout.items.map((item) => item.exerciseId));
-        const keys = new Set(workout.items.map((item) => item.key));
-        let next = workout.items.length + 1;
-        const items: RoutineItem[] = [];
-        for (const id of new Set(exerciseIds)) {
-          const ex = findExercise(id, customExercises);
-          if (existing.has(id) || !isLoggableExercise(ex)) continue;
-          while (keys.has(String(next))) next++;
-          items.push({
-            key: String(next++), exerciseId: id, sets: 3, repsMin: ex.isolation ? 10 : 8,
-            repsMax: ex.isolation ? 15 : 12, rir: '2', restSec: defaultRest(ex), cue: ex.dose ?? '',
-            ...(ex.perSide && { perSide: true }),
-          });
-        }
-        if (items.length) {
-          const updated = { ...workout, items: [...workout.items, ...items] };
-          set({ plans: plans.map((p) => p === plan ? { ...p, workouts: p.workouts.map((w) => w === workout ? updated : w) } : p) });
-        }
-        return items.length;
+        if (!plan) return 0;
+        const result = addExercisesToWorkout(plan, workoutId, exerciseIds, (id) => findExercise(id, customExercises));
+        if (result.added) set({ plans: plans.map((p) => p === plan ? result.plan : p) });
+        return result.added;
+      },
+
+      addDraftExercises: (workoutId, exerciseIds) => {
+        const { planDraft, customExercises } = get();
+        if (!planDraft) return 0;
+        const result = addExercisesToWorkout(planDraft, workoutId, exerciseIds, (id) => findExercise(id, customExercises));
+        if (result.added) set({ planDraft: result.plan });
+        return result.added;
       },
 
       removeExercise: (workoutExerciseId) => {
@@ -741,6 +747,51 @@ export const useStore = create<State>()(
         set(next);
       },
 
+      beginPlanDraft: (sourceId, copy) => {
+        const { plans, planDraft } = get();
+        if (planDraft) return false;
+        if (sourceId === undefined) {
+          set({ planDraft: newPlan(newPlanId()) });
+          return true;
+        }
+        const source = plans.find((p) => p.id === sourceId);
+        if (!source) return false;
+        const draft = copy ? copyPlan(source, newPlanId()) : JSON.parse(JSON.stringify(source)) as Plan;
+        set({ planDraft: draft });
+        return true;
+      },
+
+      setPlanDraft: (plan) => {
+        const { planDraft } = get();
+        if (planDraft && plan.id === planDraft.id) set({ planDraft: plan });
+      },
+
+      discardPlanDraft: () => set({ planDraft: null }),
+
+      savePlanDraft: () => {
+        const { plans, planDraft } = get();
+        if (!planDraft || validatePlan(planDraft).length) return false;
+        const index = plans.findIndex((p) => p.id === planDraft.id);
+        const updated = [...plans];
+        if (index === -1) updated.push(planDraft);
+        else updated[index] = planDraft;
+        set({ plans: updated, planDraft: null });
+        return true;
+      },
+
+      resetExamplePlan: (id) => {
+        const { plans, planDraft } = get();
+        const saved = plans.find((p) => p.id === id);
+        if (!saved?.example) return false;
+        const template = examplePlans().find((p) => p.example === saved.example);
+        if (!template) return false;
+        set({
+          plans: plans.map((p) => p === saved ? { ...template, id } : p),
+          planDraft: planDraft?.id === id ? null : planDraft,
+        });
+        return true;
+      },
+
       activatePlan: (planId, start) => {
         const { settings, plans, activePlanId, planState } = get();
         const next = activatePlanData({ plans, activePlanId, planState }, planId, start, todayISO());
@@ -755,11 +806,15 @@ export const useStore = create<State>()(
       },
 
       deletePlan: (planId, useInstead) => {
-        const { settings, plans, activePlanId, planState } = get();
+        const { settings, plans, activePlanId, planState, planDraft } = get();
         const next = deletePlanData({ plans, activePlanId, planState }, planId, useInstead, todayISO());
         if (!next) return false;
         // Continuing Court-Ready in place of the deleted plan gives it a new start; the old field follows.
-        set({ ...next, settings: syncProgramStart(settings, next.planState) });
+        set({
+          ...next,
+          planDraft: planDraft?.id === planId ? null : planDraft,
+          settings: syncProgramStart(settings, next.planState),
+        });
         return true;
       },
 
@@ -863,6 +918,7 @@ export const useStore = create<State>()(
             settings: syncProgramStart(settings, planData.planState),
             workouts: workouts.sort((a, b) => b.startedAt - a.startedAt),
             customExercises,
+            planDraft: null,
             body: current.body,
             ...planData,
           });
@@ -887,6 +943,7 @@ export const useStore = create<State>()(
           workouts: saved.workouts,
           body: saved.body,
           customExercises: readCustomExercises(saved.customExercises),
+          planDraft: null,
           active: saved.active ?? null,
           warmupChecked: saved.warmupChecked ?? [],
           cooldownChecked: isNumberList(saved.cooldownChecked) ? saved.cooldownChecked : [],
@@ -934,7 +991,9 @@ export const useStore = create<State>()(
             }
           : { activeSport: current.activeSport, cooldownChecked: current.cooldownChecked };
         const customExercises = isSaved ? readCustomExercises(saved.customExercises) : current.customExercises;
-        return { ...current, ...saved, settings, ...planData, ...sport, customExercises };
+        const draft = isSaved ? saved.planDraft : current.planDraft;
+        const planDraft = isPlanShaped(draft) ? draft : null;
+        return { ...current, ...saved, settings, ...planData, ...sport, customExercises, planDraft };
       },
       partialize: (s): Saved => ({
         settings: s.settings,
@@ -946,6 +1005,7 @@ export const useStore = create<State>()(
         body: s.body,
         rest: s.rest,
         plans: s.plans,
+        planDraft: s.planDraft,
         customExercises: s.customExercises,
         activePlanId: s.activePlanId,
         planState: s.planState,

@@ -1,0 +1,26 @@
+{
+  "app": "court-ready",
+  "version": 6,
+  "exportedAt": "2026-11-24T12:00:00.000Z",
+  "settings": {
+    "programStart": "2026-11-23", "restTimer": true, "vibrate": true, "keepAwake": true, "lastExportAt": 1795521600000
+  },
+  "customExercises": [],
+  "workouts": [{
+    "id": "w6-track", "name": "Track practice", "kind": "sport",
+    "planId": "practice-plan", "planName": "Practice week", "sessionId": "track",
+    "startedAt": 1795514400000, "finishedAt": 1795516200000,
+    "exercises": [], "sport": "running", "minutes": 30, "distanceKm": 4
+  }],
+  "body": [{"date": "2026-11-24", "weight": 71.5}],
+  "plans": [{
+    "id": "practice-plan", "name": "Practice week", "workouts": [], "progression": "maintain",
+    "sports": [{"id": "track", "sport": "running", "name": "Track practice", "minutes": 30}],
+    "week": [
+      {"sessions":[{"ref":{"kind":"sport","sessionId":"track"}}]},
+      {"sessions":[]},{"sessions":[]},{"sessions":[]},{"sessions":[]},{"sessions":[]},{"sessions":[]}
+    ]
+  }],
+  "activePlanId": "practice-plan",
+  "planState": {"practice-plan": {"start": "2026-11-23"}}
+}

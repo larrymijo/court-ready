@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { COURT_READY_PLAN } from '@/data/plan-templates/court-ready';
 import { examplePlans } from '@/data/plan-templates';
+import { newPlan } from '@/lib/planEdit';
 import { DATA_VERSION, isNewerData, migrate } from '@/store/migrations';
 import { readSafetyCopy } from '@/store/safetyCopy';
 import { useStore } from '@/store/useStore';
@@ -13,6 +14,7 @@ import exportV1 from './fixtures/export-v1.json';
 import exportV2 from './fixtures/export-v2.json';
 import exportV4 from './fixtures/export-v4.json';
 import exportV5 from './fixtures/export-v5.json';
+import exportV6 from './fixtures/export-v6.json';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -49,7 +51,7 @@ describe('migrate', () => {
   it('adds an empty custom catalog to version 4 backups and phone storage without changing prior data', () => {
     for (const old of [exportV4, { ...exportV4, active: activeWorkout, cooldownChecked: [0] }]) {
       const current = migrate(old, 4);
-      expect(current).toEqual({ ...old, customExercises: [] });
+      expect(current).toEqual({ ...old, customExercises: [], ...('active' in old ? { planDraft: null } : {}) });
       expect(current.workouts).toBe(old.workouts);
       expect(current.plans).toBe(old.plans);
       expect(migrate(current, 4)).toEqual(current);
@@ -68,6 +70,7 @@ describe('migrate', () => {
       planState: { 'court-ready': { start: '2026-10-12' } },
       activeSport: null,
       cooldownChecked: [],
+      planDraft: null,
     });
   });
 
@@ -82,6 +85,7 @@ describe('migrate', () => {
       planState: { 'court-ready': { start: '2026-10-12' } },
       activeSport: null,
       cooldownChecked: [],
+      planDraft: null,
     });
   });
 
@@ -120,6 +124,23 @@ describe('migrate', () => {
     expect(migrate(null, 1)).toEqual(empty);
     expect(migrate('nonsense', 1)).toEqual(empty);
     expect(migrate([1, 2], 2)).toEqual({ plans: examplePlans(), activePlanId: 'court-ready', planState: {}, customExercises: [] });
+  });
+});
+
+describe('the step to version 6', () => {
+  it('adds an empty draft to v5 phone storage, never to a backup', () => {
+    const saved = { ...exportV5, active: null };
+    const upgraded = migrate(saved, 5);
+    expect(upgraded).toEqual({ ...saved, planDraft: null });
+    expect(migrate(upgraded, 5)).toEqual(upgraded);
+    expect(migrate(exportV5, 5)).toEqual(exportV5);
+    expect(migrate(exportV5, 5)).not.toHaveProperty('planDraft');
+  });
+
+  it('keeps a draft already in phone storage', () => {
+    const planDraft = newPlan('draft');
+    const saved = { ...exportV5, active: null, planDraft };
+    expect(migrate(saved, 5).planDraft).toBe(planDraft);
   });
 });
 
@@ -243,6 +264,30 @@ describe('backup files', () => {
     expect(after.plans).toEqual(before.plans);
     expect(after.activePlanId).toBe(before.activePlanId);
     expect(after.planState).toEqual(before.planState);
+  });
+
+  it('imports a v5 backup with the workouts, sets, weigh-ins, plans and custom exercises intact', () => {
+    const file = { ...exportV5, body: [{ date: '2026-11-18', weight: 72.5 }] };
+    expect(useStore.getState().importData(JSON.stringify(file))).toEqual({ ok: true, workouts: file.workouts.length });
+    const { workouts, body, plans, customExercises, planDraft } = useStore.getState();
+    expect({ workouts, body, plans, customExercises }).toEqual({
+      workouts: file.workouts, body: file.body, plans: file.plans, customExercises: file.customExercises,
+    });
+    expect(planDraft).toBeNull();
+  });
+
+  it('round-trips a v6 backup with only saved plans', () => {
+    const state = useStore.getState;
+    expect(state().importData(JSON.stringify(exportV6))).toEqual({ ok: true, workouts: exportV6.workouts.length });
+    state().beginPlanDraft();
+    const json = state().exportData();
+    const saved = JSON.parse(json);
+    expect({ ...saved, exportedAt: exportV6.exportedAt }).toEqual(exportV6);
+    state().resetAll();
+    expect(state().importData(json)).toEqual({ ok: true, workouts: exportV6.workouts.length });
+    expect({ ...JSON.parse(state().exportData()), exportedAt: saved.exportedAt }).toEqual({
+      ...saved, settings: { ...saved.settings, lastExportAt: Date.parse(saved.exportedAt) },
+    });
   });
 
   it('refuses a backup from a newer app and keeps what is on the phone', () => {

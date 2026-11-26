@@ -35,7 +35,7 @@ type File = {
   planState?: Record<string, PlanState>;
 };
 
-const STORE_ONLY = ['active', 'activeSport', 'cooldownChecked', 'warmupChecked', 'rest'];
+const STORE_ONLY = ['active', 'activeSport', 'cooldownChecked', 'warmupChecked', 'rest', 'planDraft'];
 
 /** The workout as the upgrades must leave it: version 3 links Court-Ready's routines, version 4 changes nothing. */
 function expectedAfter(w: Workout): Workout {
@@ -248,7 +248,7 @@ describe('the step to version 4', () => {
 
   it('adds the two sport keys to store data', () => {
     const out = migrate(v3Store, 3);
-    expect(out).toEqual({ ...v3Store, activeSport: null, cooldownChecked: [], customExercises: [] });
+    expect(out).toEqual({ ...v3Store, activeSport: null, cooldownChecked: [], customExercises: [], planDraft: null });
     expect(out.workouts).toBe(v3Store.workouts);
     expect(out.plans).toBe(v3Store.plans);
     expect(out.settings).toBe(v3Store.settings);
@@ -293,6 +293,7 @@ describe('the step to version 4', () => {
       activeSport: 'junk',
       cooldownChecked: 7,
       customExercises: [],
+      planDraft: null,
     });
     expect(migrate({ active: undefined, workouts: 'nope' }, 3)).toEqual({
       active: undefined,
@@ -300,6 +301,7 @@ describe('the step to version 4', () => {
       customExercises: [],
       activeSport: null,
       cooldownChecked: [],
+      planDraft: null,
     });
     expect(() => migrate(undefined, 3)).not.toThrow();
     expect(() => migrate(Symbol('x'), 3)).not.toThrow();

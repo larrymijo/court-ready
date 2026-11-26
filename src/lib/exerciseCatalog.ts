@@ -30,6 +30,11 @@ export function isLoggableExercise(def: ExerciseDef | undefined): def is Exercis
   return !!def && !def.archived && def.kind !== 'drill' && def.kind !== 'stretch';
 }
 
+export function defaultRest(exercise: ExerciseDef): number {
+  if (exercise.kind === 'care') return 30;
+  return exercise.isolation ? 75 : 120;
+}
+
 export interface CustomExerciseInput {
   name: string;
   primary: MuscleGroup;
