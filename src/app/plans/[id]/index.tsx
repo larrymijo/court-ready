@@ -3,7 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 
-import { useOpenDraft } from '@/components/plan/Editor';
+import { useBackToPlans, useOpenDraft } from '@/components/plan/Editor';
 import { usePlanActivation } from '@/components/plan/PlanActivation';
 import { PlanTags } from '@/components/plan/PlanTags';
 import {
@@ -34,6 +34,7 @@ import { C, S } from '@/theme';
 
 export default function PlanPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const backToPlans = useBackToPlans();
   const plans = useStore((s) => s.plans);
   const lookup = useExerciseLookup();
   const activePlanId = useStore((s) => s.activePlanId);
@@ -207,7 +208,7 @@ export default function PlanPage() {
         title="Reset to original?"
         subtitle="The saved example will use its original week and workout settings."
         actions={[{ label: 'Reset example', destructive: true, onPress: () => {
-          if (resetExamplePlan(plan.id)) router.dismissTo('/plans');
+          if (resetExamplePlan(plan.id)) backToPlans();
         } }]}
         onClose={() => setAsk(null)}
       />

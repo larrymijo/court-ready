@@ -65,6 +65,26 @@ it('creates a clean week, trims a rename and deep-copies a plan into its own id'
   expect(copyPlan(source, 'named', 'Named copy').name).toBe('Named copy');
 });
 
+it('shortens the default copy name and keeps the full suffix', () => {
+  const source = newPlan('source', 'x'.repeat(40));
+  const copy = copyPlan(source, 'copy');
+  expect(copy.name).toBe(`${'x'.repeat(35)} copy`);
+  expect(validatePlan(copy)).toEqual([]);
+  const emojiSource = { ...source, name: `${'x'.repeat(34)}🏋️ plan` };
+  expect(copyPlan(emojiSource, 'copy').name).toBe(`${'x'.repeat(34)} copy`);
+});
+
+it('clears a workout title when its name or focus changes', () => {
+  const plan = freeze(examplePlan('court-ready')!);
+  const workout = plan.workouts[0];
+  expect(workout.title).toBeTruthy();
+  for (const patch of [{ name: 'Push' }, { focus: 'Shoulders' }]) {
+    expect(updateGymWorkout(plan, workout.id, patch).workouts[0]).not.toHaveProperty('title');
+  }
+  const unchanged = { focus: workout.focus, minutes: workout.minutes + 5 };
+  expect(updateGymWorkout(plan, workout.id, unchanged).workouts[0].title).toBe(workout.title);
+});
+
 describe('week edits', () => {
   it('adds, reorders, marks optional, copies and removes sessions and day notes', () => {
     const blank = freeze(withSessions());
@@ -193,6 +213,30 @@ describe('workout items', () => {
     expect(removed.workouts[0].groups).toEqual({});
     expect(setSuperset(three, gym.workoutId, ['1', 'missing'], true)).toBe(three);
     expect(setSuperset(three, gym.workoutId, ['1'], true)).toBe(three);
+  });
+
+  it('clears separated partners and their note after unpairing or moving an item', () => {
+    const plan = withItems();
+    const three = freeze(setSuperset(plan, gym.workoutId, ['1', '2', '3'], true));
+    const pair = freeze(setSuperset(plan, gym.workoutId, ['1', '2'], true));
+    const unpaired = setSuperset(three, gym.workoutId, ['2'], false);
+    const moved = moveWorkoutItem(pair, gym.workoutId, 2, 1);
+    for (const { workouts: [workout] } of [unpaired, moved]) {
+      expect(workout.items.every((item) => !('group' in item))).toBe(true);
+      expect(workout.groups).toEqual({});
+    }
+  });
+
+  it('keeps the note on only one run when a longer group is separated', () => {
+    const base = addExercisesToWorkout(withItems(), gym.workoutId, ['benchpress', 'rdl'], findExercise).plan;
+    const keys = base.workouts[0].items.map(({ key }) => key);
+    expect(keys).toHaveLength(5);
+    const five = setSuperset(base, gym.workoutId, keys, true);
+    const group = five.workouts[0].items[0].group!;
+    const noted = freeze(updateGymWorkout(five, gym.workoutId, { groups: { [group]: 'Alternate' } }));
+    const [workout] = setSuperset(noted, gym.workoutId, [keys[2]], false).workouts;
+    expect(workout.items.map((item) => item.group)).toEqual([group, group, undefined, undefined, undefined]);
+    expect(workout.groups).toEqual({ [group]: 'Alternate' });
   });
 });
 

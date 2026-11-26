@@ -8,6 +8,7 @@ import type { ExerciseDef, GymWorkout, MuscleGroup, Plan, PlanDay, PlanTargets, 
 type FindExercise = (id: string) => ExerciseDef | undefined;
 
 const DAYS_PER_WEEK = 7;
+export const PLAN_NAME_MAX_LENGTH = 40;
 const LOWER_BODY = new Set<MuscleGroup>(['quads', 'hamstrings', 'glutes', 'adductors', 'calves']);
 
 export const newPlanId = () => `plan_${uid()}`;
@@ -22,10 +23,12 @@ export function newPlan(id: string, name = 'My training week'): Plan {
   };
 }
 
-export function copyPlan(source: Plan, id: string, name = `${source.name} copy`): Plan {
+export function copyPlan(source: Plan, id: string, name?: string): Plan {
   const copy = JSON.parse(JSON.stringify(source)) as Plan;
   delete copy.example;
-  return { ...copy, id, name };
+  const suffix = ' copy';
+  const prefix = source.name.slice(0, PLAN_NAME_MAX_LENGTH - suffix.length).replace(/[\uD800-\uDBFF]$/, '').trimEnd();
+  return { ...copy, id, name: name ?? prefix + suffix };
 }
 
 export function renamePlan(plan: Plan, name: string): Plan {
@@ -122,9 +125,11 @@ export function createGymWorkout(plan: Plan, id: string, name = 'New workout'): 
 type GymPatch = Partial<Pick<GymWorkout, 'name' | 'title' | 'focus' | 'minutes' | 'warmup' | 'cooldown' | 'optional' | 'groups'>>;
 
 export function updateGymWorkout(plan: Plan, workoutId: string, patch: GymPatch): Plan {
-  return editWorkout(plan, workoutId, (workout) => ({
-    ...workout, ...patch, groups: patch.groups ? { ...patch.groups } : workout.groups,
-  }));
+  return editWorkout(plan, workoutId, (workout) => {
+    const updated = { ...workout, ...patch, groups: patch.groups ? { ...patch.groups } : workout.groups };
+    if (patch.title === undefined && (updated.name !== workout.name || updated.focus !== workout.focus)) delete updated.title;
+    return updated;
+  });
 }
 
 function withoutReferences(plan: Plan, kind: SessionRef['kind'], id: string): PlanDay[] {
@@ -204,21 +209,27 @@ export function updateWorkoutItem(plan: Plan, workoutId: string, key: string, pa
 }
 
 function withGroupedItems(workout: GymWorkout, items: RoutineItem[]): GymWorkout {
-  const counts = new Map<string, number>();
-  for (const { group } of items) {
-    if (group) counts.set(group, (counts.get(group) ?? 0) + 1);
+  const kept = new Set<string>();
+  const grouped = [...items];
+  for (let start = 0; start < items.length;) {
+    const { group } = items[start];
+    let end = start + 1;
+    if (group) {
+      while (end < items.length && items[end].group === group) end++;
+      // Keep the first run with partners. Later runs of this group become separate exercises.
+      if (end - start >= 2 && !kept.has(group)) kept.add(group);
+      else {
+        for (let i = start; i < end; i++) {
+          const item = { ...items[i] };
+          delete item.group;
+          grouped[i] = item;
+        }
+      }
+    }
+    start = end;
   }
-  const isGroup = (group: string) => (counts.get(group) ?? 0) >= 2;
-  const groups = Object.fromEntries(Object.entries(workout.groups).filter(([group]) => isGroup(group)));
-  return {
-    ...workout, groups,
-    items: items.map((item) => {
-      if (!item.group || isGroup(item.group)) return item;
-      const updated = { ...item };
-      delete updated.group;
-      return updated;
-    }),
-  };
+  const groups = Object.fromEntries(Object.entries(workout.groups).filter(([group]) => kept.has(group)));
+  return { ...workout, groups, items: grouped };
 }
 
 export function removeWorkoutItem(plan: Plan, workoutId: string, key: string): Plan {
@@ -231,7 +242,7 @@ export function removeWorkoutItem(plan: Plan, workoutId: string, key: string): P
 export function moveWorkoutItem(plan: Plan, workoutId: string, from: number, to: number): Plan {
   return editWorkout(plan, workoutId, (workout) => {
     const items = moved(workout.items, from, to);
-    return items === workout.items ? workout : { ...workout, items };
+    return items === workout.items ? workout : withGroupedItems(workout, items);
   });
 }
 
@@ -376,7 +387,7 @@ function hasDuplicates<T>(values: T[]): boolean {
 export function validatePlan(plan: Plan): PlanProblem[] {
   const problems: PlanProblem[] = [];
   if (!plan.name.trim()) problems.push('emptyName');
-  if (plan.name.length > 40) problems.push('nameTooLong');
+  if (plan.name.length > PLAN_NAME_MAX_LENGTH) problems.push('nameTooLong');
   if (plan.week.length !== DAYS_PER_WEEK) problems.push('invalidWeekLength');
   if (plan.week.some((day) => day.sessions.some(({ ref }) => !resolveSession(plan, ref)))) problems.push('invalidSessionReference');
   if (hasDuplicates(plan.workouts.map((w) => w.id))) problems.push('duplicateWorkoutId');

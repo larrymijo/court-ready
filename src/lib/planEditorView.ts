@@ -1,11 +1,18 @@
 import { CHECKLISTS, checklist } from '@/data/checklists';
 import { DAY_LONG, DAY_SHORT } from '@/data/schedule';
-import { planFeedback, setSessionOptional, suggestChecklists, updateGymWorkout, validatePlan, type PlanProblem } from '@/lib/planEdit';
+import { PLAN_NAME_MAX_LENGTH, planFeedback, setSessionOptional, suggestChecklists, updateGymWorkout, validatePlan, type PlanProblem } from '@/lib/planEdit';
 import { findSportSession, resolveSession } from '@/lib/plans';
-import type { ExerciseDef, Plan, RoutineItem } from '@/lib/types';
+import type { ExerciseDef, Plan } from '@/lib/types';
 
 type FindExercise = (id: string) => ExerciseDef | undefined;
 type SessionKind = 'gym' | 'sport';
+
+export function plansExitRoutes<T extends { name: string }>(routes: readonly T[]) {
+  const editorStart = routes.findIndex(({ name }) => name === 'plans/new' || name.startsWith('plans/editor/'));
+  const history = routes.slice(0, editorStart < 0 ? -1 : editorStart);
+  const plans = history.map(({ name }) => name).lastIndexOf('plans/index');
+  return plans < 0 ? [...history, { name: 'plans/index' }] : history.slice(0, plans + 1);
+}
 
 export function editorDay(raw: string | undefined): number {
   return raw && /^[0-6]$/.test(raw) ? Number(raw) : -1;
@@ -67,7 +74,7 @@ export function editorTotals(plan: Plan, find: FindExercise, week = editorWeek(p
 
 const PROBLEM_TEXT: Record<PlanProblem, string> = {
   emptyName: 'Give the plan a name in Plan options.',
-  nameTooLong: 'Use 40 characters or fewer for the plan name in Plan options.',
+  nameTooLong: `Use ${PLAN_NAME_MAX_LENGTH} characters or fewer for the plan name in Plan options.`,
   invalidWeekLength: 'The week needs seven days.',
   invalidSessionReference: 'Remove the missing session from the schedule.',
   duplicateWorkoutId: 'This plan has duplicate gym workouts.',
@@ -112,6 +119,17 @@ export function resolveDraftChecklists(draft: Plan, find: FindExercise): Plan {
   }, draft);
 }
 
+export function pruneEmptyWorkouts(draft: Plan): Plan {
+  const scheduled = new Set<string>();
+  for (const day of draft.week) {
+    for (const { ref } of day.sessions) {
+      if (ref.kind === 'gym') scheduled.add(ref.workoutId);
+    }
+  }
+  const workouts = draft.workouts.filter(({ id, items }) => items.length > 0 || scheduled.has(id));
+  return workouts.length === draft.workouts.length ? draft : { ...draft, workouts };
+}
+
 export function fieldNumber(text: string): number | undefined {
   const normalized = text.trim().replace(',', '.');
   if (!/^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(normalized)) return undefined;
@@ -119,15 +137,10 @@ export function fieldNumber(text: string): number | undefined {
   return Number.isFinite(number) ? number : undefined;
 }
 
-type RepKey = 'repsMin' | 'repsMax';
-export type RepEdits = Partial<Record<RepKey, number | undefined>>;
-
-export function exerciseRepValue(item: RoutineItem, edits: RepEdits, key: RepKey): number | undefined {
-  return key in edits ? edits[key] : item[key];
-}
-
-export function exerciseRepPatch(item: RoutineItem, edits: RepEdits): Pick<RoutineItem, RepKey> | undefined {
-  const repsMin = exerciseRepValue(item, edits, 'repsMin');
-  const repsMax = exerciseRepValue(item, edits, 'repsMax');
-  if (repsMin !== undefined && repsMax !== undefined && repsMin <= repsMax) return { repsMin, repsMax };
+export function editorNumberChange(text: string, { min, max, optional, decimal }: {
+  min: number; max: number; optional?: boolean; decimal?: boolean;
+}): { value: number | undefined } | undefined {
+  if (optional && !text.trim()) return { value: undefined };
+  const value = fieldNumber(text);
+  if (value !== undefined && value >= min && value <= max && (decimal || Number.isInteger(value))) return { value };
 }

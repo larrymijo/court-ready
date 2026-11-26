@@ -1,18 +1,18 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 
-import { EditorHeading, EditorMissing, EditorPage } from '@/components/plan/Editor';
+import { EditorHeading, EditorMissing, EditorPage, useBackToPlans } from '@/components/plan/Editor';
 import { usePlanActivation } from '@/components/plan/PlanActivation';
 import { Button } from '@/components/ui';
 import { useStore } from '@/store/useStore';
 
 export default function PlanSavedScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
+  const backToPlans = useBackToPlans();
   const plan = useStore((s) => s.plans.find((entry) => entry.id === id));
   const inUse = useStore((s) => s.activePlanId === id);
   const { useThisPlan, activation } = usePlanActivation(plan, true);
   if (!plan) return <EditorMissing title="This saved plan is unavailable." />;
 
-  const backToPlans = () => router.dismissTo('/plans');
   return (
     <EditorPage primary={inUse
       ? { title: 'Back to plans', onPress: backToPlans }

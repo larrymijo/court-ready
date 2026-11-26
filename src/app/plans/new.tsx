@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { EditorField, EditorHeading, EditorPage, EditorSelect, useOpenDraft } from '@/components/plan/Editor';
 import { Txt } from '@/components/ui';
+import { PLAN_NAME_MAX_LENGTH } from '@/lib/planEdit';
 import { useStore } from '@/store/useStore';
 
 export default function NewPlanScreen() {
@@ -21,7 +22,7 @@ export default function NewPlanScreen() {
   return (
     <EditorPage primary={{ title: 'Create draft', onPress: create }} problem={problem}>
       <EditorHeading label="Plans" title="New plan" />
-      <EditorField label="Plan name" value={name} placeholder="My training week" maxLength={80}
+      <EditorField label="Plan name" value={name} placeholder="My training week" maxLength={PLAN_NAME_MAX_LENGTH}
         onChangeText={(text) => { setName(text); setProblem(undefined); }} />
       <EditorSelect label="Start from" value={source} onChange={setSource}
         options={[{ value: '', label: 'Blank week' }, ...plans.map((plan) => ({ value: plan.id, label: `Copy of ${plan.name}` }))]} />

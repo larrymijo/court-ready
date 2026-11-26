@@ -1,10 +1,11 @@
-import { router } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
+import { CommonActions } from 'expo-router/react-navigation';
 import { useState, type ReactNode } from 'react';
 import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
 
 import { BOTTOM_BAR_SPACE, BottomBar, Button, fieldStyle, ListRow, Screen, Sheet, Txt } from '@/components/ui';
 import { renamePlan } from '@/lib/planEdit';
-import { fieldNumber } from '@/lib/planEditorView';
+import { editorNumberChange, plansExitRoutes } from '@/lib/planEditorView';
 import type { Plan } from '@/lib/types';
 import { useStore } from '@/store/useStore';
 import { C, S, SIZE } from '@/theme';
@@ -39,9 +40,18 @@ export function EditorHeading({ label, title, subtitle }: { label?: string; titl
   );
 }
 
+export function useBackToPlans() {
+  const navigation = useNavigation();
+  return () => navigation.dispatch((state) => {
+    const routes = plansExitRoutes(state.routes);
+    return CommonActions.reset({ ...state, routes, index: routes.length - 1 });
+  });
+}
+
 export function EditorMissing({ title = 'There is no open draft.' }: { title?: string }) {
+  const backToPlans = useBackToPlans();
   return (
-    <EditorPage primary={{ title: 'Back to plans', onPress: () => router.dismissTo('/plans') }}>
+    <EditorPage primary={{ title: 'Back to plans', onPress: backToPlans }}>
       <EditorHeading title={title} />
     </EditorPage>
   );
@@ -90,17 +100,19 @@ export function useOpenDraft() {
   return { openDraft, confirmation };
 }
 
-export function EditorField({ label, value, onChangeText, ...props }: {
-  label: string; value: string; onChangeText: (value: string) => void;
+export function EditorField({ label, value, onChangeText, hint, ...props }: {
+  label: string; value: string; onChangeText: (value: string) => void; hint?: string;
 } & Pick<TextInputProps, 'inputMode' | 'placeholder' | 'maxLength'>) {
   // Keep partial input (like a minus sign or a trailing space) visible while the field has focus.
   const [typed, setTyped] = useState<string | null>(null);
   return (
-    <View style={{ gap: S.xs, flexShrink: 1 }}>
+    <View style={{ gap: S.xs, flex: 1, minWidth: 0 }}>
       <Txt v="caption">{label}</Txt>
       <TextInput {...props} value={typed ?? value} onBlur={() => setTyped(null)}
         onChangeText={(text) => { setTyped(text); onChangeText(text); }}
-        style={fieldStyle} accessibilityLabel={label} placeholderTextColor={C.textFaint} />
+        style={[fieldStyle, { width: '100%', minWidth: 0 }]} accessibilityLabel={label}
+        accessibilityHint={hint} placeholderTextColor={C.textFaint} />
+      {hint ? <Txt v="caption">{hint}</Txt> : null}
     </View>
   );
 }
@@ -109,17 +121,11 @@ export function EditorNumber({ label, value, onChange, min = 0, max, optional, d
   label: string; value?: number; onChange: (value?: number) => void;
   min?: number; max: number; optional?: boolean; decimal?: boolean;
 }) {
-  const update = (text: string) => {
-    if (!text.trim() && optional) {
-      onChange(undefined);
-      return;
-    }
-    const number = fieldNumber(text);
-    if (number !== undefined && number >= min && number <= max && (decimal || Number.isInteger(number))) {
-      onChange(number);
-    }
-  };
-  return <EditorField label={label} value={value == null ? '' : String(value)} onChangeText={update}
+  return <EditorField label={label} value={value == null ? '' : String(value)} hint={`${min} to ${max}`}
+    onChangeText={(text) => {
+      const change = editorNumberChange(text, { min, max, optional, decimal });
+      if (change) onChange(change.value);
+    }}
     inputMode={min < 0 ? 'text' : decimal ? 'decimal' : 'numeric'} />;
 }
 

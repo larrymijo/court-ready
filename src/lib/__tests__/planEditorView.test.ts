@@ -6,12 +6,25 @@ import {
   renamePlan, updateGymWorkout, updateSportSession,
 } from '@/lib/planEdit';
 import {
-  checklistChoices, editorDay, editorSaveProblem, editorTotals, editorWeek, exerciseRepPatch, fieldNumber,
-  resolveDraftChecklists, setEditorSessionOptional,
+  checklistChoices, editorDay, editorNumberChange, editorSaveProblem, editorTotals, editorWeek, fieldNumber,
+  plansExitRoutes, pruneEmptyWorkouts, resolveDraftChecklists, setEditorSessionOptional,
 } from '@/lib/planEditorView';
 
 const gym = { kind: 'gym', workoutId: 'gym' } as const;
 const sport = { kind: 'sport', sessionId: 'sport' } as const;
+
+it('exits to plans and removes editor history whether plans was visited or not', () => {
+  const tabs = { name: '(tabs)', key: 'tabs' };
+  const plans = { name: 'plans/index', key: 'plans' };
+  const editor = { name: 'plans/editor/week', key: 'week' };
+  const options = { name: 'plans/editor/options', key: 'options' };
+  const detail = { name: 'plans/[id]/index', key: 'detail' };
+  expect(plansExitRoutes([tabs, plans, editor, options])).toEqual([tabs, plans]);
+  expect(plansExitRoutes([tabs, plans, detail])).toEqual([tabs, plans]);
+  expect(plansExitRoutes([editor, options])).toEqual([{ name: 'plans/index' }]);
+  expect(plansExitRoutes([detail])).toEqual([{ name: 'plans/index' }]);
+  expect(plansExitRoutes([tabs, editor, plans, options])).toEqual([tabs, { name: 'plans/index' }]);
+});
 
 function legs() {
   const plan = createGymWorkout(newPlan('p'), gym.workoutId, 'Legs');
@@ -66,6 +79,19 @@ it('resolves automatic gym checklists on save and preserves an explicit choice',
   expect(checklistChoices('sport', 'warmup', 'game').map(({ value }) => value)).toContain('game');
 });
 
+it('prunes only empty gym workouts without a gym reference on any day', () => {
+  let plan = createGymWorkout(createGymWorkout(legs(), 'scheduled'), sport.sessionId);
+  plan = createSportSession(plan, sport.sessionId, 'running');
+  plan = addSessionToDay(plan, 6, { kind: 'gym', workoutId: 'scheduled' }, true);
+  plan = addSessionToDay(plan, 0, sport);
+  const prepared = pruneEmptyWorkouts(plan);
+  expect(prepared.workouts.map(({ id }) => id)).toEqual([gym.workoutId, 'scheduled']);
+  expect(plan.workouts).toHaveLength(3);
+  expect(prepared.week).toBe(plan.week);
+  expect(prepared.sports).toBe(plan.sports);
+  expect(pruneEmptyWorkouts(prepared)).toBe(prepared);
+});
+
 it('parses signed decimal targets and rejects partial numbers and invalid day links', () => {
   expect(fieldNumber('-0,5')).toBe(-0.5);
   expect(fieldNumber('0')).toBe(0);
@@ -75,9 +101,10 @@ it('parses signed decimal targets and rejects partial numbers and invalid day li
   for (const day of [undefined, '', '7', '01', '-1']) expect(editorDay(day)).toBe(-1);
 });
 
-it('holds unfinished rep ranges until both bounds are valid together', () => {
-  const [item] = legs().workouts[0].items;
-  expect(exerciseRepPatch(item, { repsMax: undefined })).toBeUndefined();
-  expect(exerciseRepPatch(item, { repsMax: 5 })).toBeUndefined();
-  expect(exerciseRepPatch(item, { repsMin: 4, repsMax: 5 })).toEqual({ repsMin: 4, repsMax: 5 });
+it('keeps the draft value on invalid input and clears only optional fields', () => {
+  const range = { min: 1, max: 10 };
+  for (const text of ['', '-', '0', '11', '2.5']) expect(editorNumberChange(text, range)).toBeUndefined();
+  expect(editorNumberChange('10', range)).toEqual({ value: 10 });
+  expect(editorNumberChange('', { ...range, optional: true })).toEqual({ value: undefined });
+  expect(editorNumberChange('-0,5', { min: -10, max: 10, decimal: true })).toEqual({ value: -0.5 });
 });
