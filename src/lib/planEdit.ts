@@ -88,8 +88,11 @@ export function removeSessionFromDay(plan: Plan, day: number, index: number): Pl
 
 export function copyDay(plan: Plan, fromDay: number, toDay: number): Plan {
   const from = dayAt(plan, fromDay);
-  if (!from) return plan;
-  return editDay(plan, toDay, () => ({ ...from, sessions: from.sessions.map((s) => ({ ...s, ref: { ...s.ref } })) }));
+  if (!from?.sessions.length || fromDay === toDay) return plan;
+  return editDay(plan, toDay, (target) => ({
+    ...target,
+    sessions: [...target.sessions, ...from.sessions.map((s) => ({ ...s, ref: { ...s.ref } }))],
+  }));
 }
 
 export function setDayNote(plan: Plan, day: number, note: string): Plan {
@@ -324,16 +327,16 @@ export function setTargets(plan: Plan, targets: PlanTargets): Plan {
     if (positive(value)) cleaned[key] = value;
   }
   const range = targets.weightPctPerWeek;
-  if (range && positive(range[0]) && positive(range[1])) cleaned.weightPctPerWeek = [...range];
+  if (range && Number.isFinite(range[0]) && Number.isFinite(range[1])) {
+    cleaned.weightPctPerWeek = [Math.min(...range), Math.max(...range)];
+  }
   const updated = { ...plan };
   if (Object.keys(cleaned).length) updated.targets = cleaned;
   else delete updated.targets;
   return updated;
 }
 
-export type PlanWarning =
-  | { kind: 'legsBeforeSport'; day: number; sessionId: string }
-  | { kind: 'optionalSessionsExcluded'; count: number };
+export type PlanWarning = { kind: 'legsBeforeSport'; day: number; sessionId: string };
 
 export function planFeedback(plan: Plan, find: FindExercise) {
   const days = Array.from({ length: DAYS_PER_WEEK }, (_, day) => daySessions(plan, day));
@@ -344,18 +347,20 @@ export function planFeedback(plan: Plan, find: FindExercise) {
     let trainsLegs = false;
     for (const entry of entries) {
       minutes += (entry.kind === 'gym' ? entry.workout.minutes : entry.session.minutes) ?? 0;
-      if (entry.optional) sessions.optional++;
-      else sessions[entry.kind]++;
+      if (entry.optional) {
+        sessions.optional++;
+        continue;
+      }
+      sessions[entry.kind]++;
       if (entry.kind === 'gym' && !trainsLegs) trainsLegs = hardSets(entry.workout, find, true) >= 6;
     }
     if (trainsLegs) {
       for (const next of days[(day + 1) % DAYS_PER_WEEK]) {
-        if (next.kind === 'sport') warnings.push({ kind: 'legsBeforeSport', day, sessionId: next.session.id });
+        if (next.kind === 'sport' && !next.optional) warnings.push({ kind: 'legsBeforeSport', day, sessionId: next.session.id });
       }
     }
     return minutes;
   });
-  if (sessions.optional) warnings.push({ kind: 'optionalSessionsExcluded', count: sessions.optional });
   return { sessions, minutesPerDay, muscleSets: plannedMuscleSets(plan, 'build', find), warnings };
 }
 

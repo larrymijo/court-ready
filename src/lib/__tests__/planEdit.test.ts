@@ -76,11 +76,11 @@ describe('week edits', () => {
     const noted = freeze(setDayNote(required, 0, '  Twice  '));
     const target = freeze(setDayNote(addSessionToDay(noted, 2, gym), 2, 'Old note'));
     const copied = freeze(copyDay(target, 0, 2));
-    expect(copied.week[2]).toEqual({ note: 'Twice', sessions: [{ ref: sport, optional: false }, { ref: gym }] });
-    expect(copied.week[2].sessions[0].ref).not.toBe(copied.week[0].sessions[0].ref);
-    expect(copyDay(copied, 2, 2)).not.toBe(copied);
-    const rest = removeSessionFromDay(freeze(removeSessionFromDay(copied, 2, 0)), 2, 0);
-    expect(rest.week[2]).toEqual({ sessions: [], note: 'Twice' });
+    expect(copied.week[2]).toEqual({ note: 'Old note', sessions: [{ ref: gym }, { ref: sport, optional: false }, { ref: gym }] });
+    expect(copied.week[2].sessions[1].ref).not.toBe(copied.week[0].sessions[0].ref);
+    expect(copyDay(copied, 2, 2)).toBe(copied);
+    const rest = [0, 0, 0].reduce((p, index) => removeSessionFromDay(freeze(p), 2, index), copied);
+    expect(rest.week[2]).toEqual({ sessions: [], note: 'Old note' });
     expect(setDayNote(freeze(rest), 2, ' ').week[2]).not.toHaveProperty('note');
     expect(blank.week.every((day) => day.sessions.length === 0)).toBe(true);
   });
@@ -218,7 +218,7 @@ it('uses sport defaults, clears empty overrides and removes only references to t
   expect(removeSportSession(removed, 'missing')).toBe(removed);
 });
 
-it('sets progression, whole lighter weeks and only positive finite targets', () => {
+it('sets progression, whole lighter weeks and finite targets, including signed weight change', () => {
   const plan = freeze(newPlan('p'));
   const maintain = freeze(setProgression(plan, 'maintain'));
   expect(maintain.progression).toBe('maintain');
@@ -234,7 +234,9 @@ it('sets progression, whole lighter weeks and only positive finite targets', () 
   const targeted = freeze(setTargets(lighter, targets));
   expect(targeted.targets).toEqual({ kcal: 2300, stepsSportDay: 9000, weightPctPerWeek: [0.1, 0.2] });
   expect(targeted.targets?.weightPctPerWeek).not.toBe(targets.weightPctPerWeek);
-  expect(setTargets(targeted, { proteinG: NaN, weightPctPerWeek: [0.1, -0.2] })).not.toHaveProperty('targets');
+  expect(setTargets(targeted, { weightPctPerWeek: [-0.2, -0.5] }).targets?.weightPctPerWeek).toEqual([-0.5, -0.2]);
+  expect(setTargets(targeted, { weightPctPerWeek: [0.1, 0] }).targets?.weightPctPerWeek).toEqual([0, 0.1]);
+  expect(setTargets(targeted, { proteinG: NaN, weightPctPerWeek: [0.1, Infinity] })).not.toHaveProperty('targets');
 });
 
 it('summarizes the hybrid week, counts repeated work and flags legs before sport across Sunday', () => {
@@ -261,18 +263,14 @@ it('summarizes the hybrid week, counts repeated work and flags legs before sport
     warnings: [
       { kind: 'legsBeforeSport', day: 4, sessionId: 'run' },
       { kind: 'legsBeforeSport', day: 6, sessionId: 'football' },
-      { kind: 'optionalSessionsExcluded', count: 1 },
     ],
   });
   const optionalLegs = setSessionOptional(plan, 4, 0, true);
-  const optionalRun = setSessionOptional(optionalLegs, 5, 0, true);
-  expect(planFeedback(optionalRun, findExercise)).toMatchObject({
-    sessions: { gym: 2, sport: 1, optional: 2 },
-    warnings: [
-      { kind: 'legsBeforeSport', day: 4, sessionId: 'run' },
-      { kind: 'optionalSessionsExcluded', count: 2 },
-    ],
-  });
+  const optionalRun = setSessionOptional(plan, 5, 0, true);
+  expect(planFeedback(optionalLegs, findExercise).warnings).toEqual([]);
+  expect(planFeedback(optionalRun, findExercise).warnings).toEqual([]);
+  expect(planFeedback(setSessionOptional(optionalLegs, 5, 0, true), findExercise).sessions)
+    .toEqual({ gym: 2, sport: 1, optional: 2 });
 });
 
 it('validates only the listed structural problems', () => {

@@ -1,0 +1,161 @@
+import { router } from 'expo-router';
+import { useState, type ReactNode } from 'react';
+import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
+
+import { BOTTOM_BAR_SPACE, BottomBar, Button, fieldStyle, ListRow, Screen, Sheet, Txt } from '@/components/ui';
+import { renamePlan } from '@/lib/planEdit';
+import { fieldNumber } from '@/lib/planEditorView';
+import type { Plan } from '@/lib/types';
+import { useStore } from '@/store/useStore';
+import { C, S, SIZE } from '@/theme';
+
+export function EditorPage({ children, primary, problem }: {
+  children: ReactNode;
+  primary?: { title: string; onPress: () => void };
+  problem?: string;
+}) {
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <Screen edgesTop={false} bottomPad={primary ? BOTTOM_BAR_SPACE + S.lg : undefined}>
+        {children}
+      </Screen>
+      {primary && (
+        <BottomBar>
+          {problem ? <Txt v="small" accessibilityLiveRegion="polite" role="alert" style={{ marginBottom: S.sm }}>{problem}</Txt> : null}
+          <Button {...primary} />
+        </BottomBar>
+      )}
+    </View>
+  );
+}
+
+export function EditorHeading({ label, title, subtitle }: { label?: string; title: string; subtitle?: string }) {
+  return (
+    <View style={{ gap: S.xs, paddingVertical: S.sm }}>
+      {label ? <Txt v="label">{label}</Txt> : null}
+      <Txt v="title" accessibilityRole="header">{title}</Txt>
+      {subtitle ? <Txt v="small">{subtitle}</Txt> : null}
+    </View>
+  );
+}
+
+export function EditorMissing({ title = 'There is no open draft.' }: { title?: string }) {
+  return (
+    <EditorPage primary={{ title: 'Back to plans', onPress: () => router.dismissTo('/plans') }}>
+      <EditorHeading title={title} />
+    </EditorPage>
+  );
+}
+
+export function useDraft() {
+  const draft = useStore((s) => s.planDraft);
+  const edit = (update: (plan: Plan) => Plan) => {
+    const { planDraft, setPlanDraft } = useStore.getState();
+    if (!planDraft || planDraft.id !== draft?.id) return;
+    const next = update(planDraft);
+    if (next !== planDraft) setPlanDraft(next);
+  };
+  return { draft, edit };
+}
+
+export function useOpenDraft() {
+  const [pending, setPending] = useState<(() => void) | null>(null);
+  function openDraft(sourceId?: string, copy = false, name?: string) {
+    const { planDraft } = useStore.getState();
+    if (planDraft && sourceId === planDraft.id && !copy) {
+      router.replace('/plans/editor/week');
+      return;
+    }
+    const begin = () => {
+      const { beginPlanDraft, setPlanDraft } = useStore.getState();
+      if (!beginPlanDraft(sourceId, copy)) return;
+      const draft = useStore.getState().planDraft;
+      if (draft && name !== undefined) setPlanDraft(renamePlan(draft, name));
+      router.replace('/plans/editor/week');
+    };
+    if (planDraft) {
+      setPending(() => () => {
+        if (useStore.getState().planDraft?.id === planDraft.id) useStore.getState().discardPlanDraft();
+        begin();
+      });
+    } else {
+      begin();
+    }
+  }
+  const confirmation = (
+    <Sheet visible={!!pending} title="Replace current draft?" subtitle="Your unfinished draft will be removed."
+      closeLabel="Keep draft" onClose={() => setPending(null)}
+      actions={pending ? [{ label: 'Replace draft', destructive: true, onPress: pending }] : []} />
+  );
+  return { openDraft, confirmation };
+}
+
+export function EditorField({ label, value, onChangeText, ...props }: {
+  label: string; value: string; onChangeText: (value: string) => void;
+} & Pick<TextInputProps, 'inputMode' | 'placeholder' | 'maxLength'>) {
+  // Keep partial input (like a minus sign or a trailing space) visible while the field has focus.
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <View style={{ gap: S.xs, flexShrink: 1 }}>
+      <Txt v="caption">{label}</Txt>
+      <TextInput {...props} value={typed ?? value} onBlur={() => setTyped(null)}
+        onChangeText={(text) => { setTyped(text); onChangeText(text); }}
+        style={fieldStyle} accessibilityLabel={label} placeholderTextColor={C.textFaint} />
+    </View>
+  );
+}
+
+export function EditorNumber({ label, value, onChange, min = 0, max, optional, decimal }: {
+  label: string; value?: number; onChange: (value?: number) => void;
+  min?: number; max: number; optional?: boolean; decimal?: boolean;
+}) {
+  const update = (text: string) => {
+    if (!text.trim() && optional) {
+      onChange(undefined);
+      return;
+    }
+    const number = fieldNumber(text);
+    if (number !== undefined && number >= min && number <= max && (decimal || Number.isInteger(number))) {
+      onChange(number);
+    }
+  };
+  return <EditorField label={label} value={value == null ? '' : String(value)} onChangeText={update}
+    inputMode={min < 0 ? 'text' : decimal ? 'decimal' : 'numeric'} />;
+}
+
+export function EditorSelect<T extends string | number>({ label, value, options, onChange }: {
+  label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const selected = options.find((option) => option.value === value)?.label ?? String(value);
+  return (
+    <View style={{ gap: S.xs }}>
+      <Txt v="caption">{label}</Txt>
+      <Button title={selected} variant="secondary" iconRight="chevron-down"
+        accessibilityLabel={`${label}, ${selected}`} onPress={() => setOpen(true)} />
+      <Sheet visible={open} title={label} onClose={() => setOpen(false)}>
+        {options.map((option) => (
+          <ListRow key={option.value} title={option.label} endIcon={option.value === value ? 'checkmark' : undefined}
+            onPress={() => { setOpen(false); onChange(option.value); }} />
+        ))}
+      </Sheet>
+    </View>
+  );
+}
+
+export function SessionMark({ kind }: { kind: 'gym' | 'sport' | 'rest' }) {
+  return <View style={kind === 'rest'
+    ? { width: 8, height: 2, backgroundColor: C.textFaint }
+    : { width: 8, height: 8, borderRadius: 4, borderColor: C.text, borderWidth: 1,
+      backgroundColor: kind === 'gym' ? C.text : 'transparent' }} />;
+}
+
+export function EditorWeekDay({ label, children, onPress }: { label: string; children: ReactNode; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={({ pressed }) => [{ flex: 1, minWidth: SIZE.touch, minHeight: SIZE.touch, alignItems: 'center', justifyContent: 'center', gap: S.xs },
+        pressed && { opacity: 0.6 }]}>
+      {children}
+    </Pressable>
+  );
+}

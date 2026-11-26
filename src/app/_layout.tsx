@@ -69,6 +69,16 @@ export default function RootLayout() {
           <Stack.Screen name="plans/index" options={{ title: 'Plans' }} />
           <Stack.Screen name="plans/[id]/index" options={{ title: 'Plan' }} />
           <Stack.Screen name="plans/[id]/[workoutId]" options={{ title: '' }} />
+          <Stack.Screen name="plans/new" options={{ title: 'New plan' }} />
+          <Stack.Screen name="plans/editor/week" options={{ title: 'Draft plan' }} />
+          <Stack.Screen name="plans/editor/options" options={{ title: 'Plan options' }} />
+          <Stack.Screen name="plans/editor/day" options={{ title: 'Day' }} />
+          <Stack.Screen name="plans/editor/copy-day" options={{ title: 'Copy day' }} />
+          <Stack.Screen name="plans/editor/add-session" options={{ title: 'Add session' }} />
+          <Stack.Screen name="plans/editor/gym" options={{ title: 'Workout' }} />
+          <Stack.Screen name="plans/editor/exercise" options={{ title: 'Exercise' }} />
+          <Stack.Screen name="plans/editor/sport" options={{ title: 'Sport' }} />
+          <Stack.Screen name="plans/editor/saved" options={{ title: 'Saved' }} />
           <Stack.Screen name="exercise/new" options={{ title: '' }} />
           <Stack.Screen name="exercise/[id]" options={{ title: '' }} />
           <Stack.Screen name="history/index" options={{ title: 'History' }} />

@@ -3,6 +3,8 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 
+import { useOpenDraft } from '@/components/plan/Editor';
+import { usePlanActivation } from '@/components/plan/PlanActivation';
 import { PlanTags } from '@/components/plan/PlanTags';
 import {
   BOTTOM_BAR_SPACE,
@@ -22,72 +24,32 @@ import {
 import { useExerciseLookup } from '@/store/useExerciseLookup';
 import { DAY_SHORT } from '@/data/schedule';
 import { addDaysISO, isISODate, mondayOfISO, parseISODate, todayISO } from '@/lib/dates';
-import { formatDateLong, formatShortDate, plural } from '@/lib/format';
+import { formatDateLong, plural } from '@/lib/format';
 import { daySessions, planPosition } from '@/lib/plans';
-import { lighterWeekTile, planDescription, planFacts, planStanding, positionText, weekOfText } from '@/lib/planView';
+import { lighterWeekTile, planDescription, planFacts, positionText } from '@/lib/planView';
 import { confirm } from '@/lib/platform';
 import { repsText } from '@/lib/program';
 import { useStore } from '@/store/useStore';
 import { C, S } from '@/theme';
-
-type Ask = 'start' | 'continue' | 'delete' | null;
 
 export default function PlanPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const plans = useStore((s) => s.plans);
   const lookup = useExerciseLookup();
   const activePlanId = useStore((s) => s.activePlanId);
-  const planState = useStore((s) => s.planState);
-  const activatePlan = useStore((s) => s.activatePlan);
+  const hasDraft = useStore((s) => !!s.planDraft);
   const deletePlan = useStore((s) => s.deletePlan);
-  const [ask, setAsk] = useState<Ask>(null);
+  const resetExamplePlan = useStore((s) => s.resetExamplePlan);
+  const [ask, setAsk] = useState<'delete' | 'reset' | null>(null);
   const plan = plans.find((p) => p.id === id);
+  const { useThisPlan, activation } = usePlanActivation(plan);
+  const { openDraft, confirmation } = useOpenDraft();
   if (!plan) return null;
 
-  const today = todayISO();
   const inUse = plan.id === activePlanId;
   const facts = planFacts(plan);
-  const standing = planStanding(plan, planState[plan.id], inUse, today);
-  const thisMonday = mondayOfISO(today);
-  const nextMonday = addDaysISO(thisMonday, 7);
-  const dateText = (iso: string) => formatShortDate(parseISODate(iso).getTime());
   const lighter = lighterWeekTile(plan);
   const others = plans.filter((p) => p.id !== plan.id);
-
-  const used = () => router.navigate('/plan');
-
-  const useThisPlan = () => {
-    if (standing.status === 'paused') {
-      if (facts.hasRhythm) setAsk('continue');
-      else if (activatePlan(plan.id, 'continue')) used();
-    } else if (facts.hasRhythm) {
-      setAsk('start');
-    } else if (activatePlan(plan.id, 'continue')) {
-      used();
-    }
-  };
-
-  const startOn = (iso: string): void => {
-    if (activatePlan(plan.id, iso)) used();
-  };
-
-  const startActions: SheetAction[] = [
-    { label: 'This Monday', hint: dateText(thisMonday), onPress: () => startOn(thisMonday) },
-    { label: 'Next Monday', hint: dateText(nextMonday), onPress: () => startOn(nextMonday) },
-  ];
-  const continueActions: SheetAction[] =
-    standing.status === 'paused'
-      ? [
-          {
-            label: `Continue at week ${standing.week}`,
-            hint: 'Back to the week you left it in.',
-            onPress: () => {
-              if (activatePlan(plan.id, 'continue')) used();
-            },
-          },
-          { label: 'Start again at week 1', hint: `From ${dateText(thisMonday)}.`, onPress: () => startOn(thisMonday) },
-        ]
-      : [];
 
   const del = async () => {
     if (others.length === 0) return;
@@ -154,12 +116,12 @@ export default function PlanPage() {
                       Rest
                     </Txt>
                   ) : (
-                    sessions.map((s) => {
+                    sessions.map((s, index) => {
                       const sessionName = s.kind === 'gym' ? s.workout.name : s.session.name;
                       const minutes = s.kind === 'gym' ? s.workout.minutes : s.session.minutes;
                       return (
                         <View
-                          key={`${s.kind}-${sessionName}`}
+                          key={`${s.kind}-${index}`}
                           style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, minHeight: 32 }}>
                           <View
                             style={
@@ -219,6 +181,10 @@ export default function PlanPage() {
           );
         })}
 
+        <Button variant="secondary" title="Edit plan" onPress={() => openDraft(plan.id)} />
+        <Button variant="secondary" title="Make a copy" onPress={() => openDraft(plan.id, true)} />
+        {plan.example ? <Button variant="outline" title="Reset to original" onPress={() => setAsk('reset')} /> : null}
+        {hasDraft ? <Txt v="caption">Starting another edit replaces the current draft.</Txt> : null}
         {others.length > 0 ? (
           <Button variant="danger" title="Delete plan" style={{ alignSelf: 'center' }} onPress={del} />
         ) : (
@@ -234,22 +200,15 @@ export default function PlanPage() {
         </BottomBar>
       )}
 
+      {activation}
+      {confirmation}
       <Sheet
-        visible={ask === 'start'}
-        title="When does week 1 start?"
-        subtitle={`${plan.name} has weeks that change. Pick the Monday it begins.`}
-        actions={startActions}
-        onClose={() => setAsk(null)}
-      />
-      <Sheet
-        visible={ask === 'continue'}
-        title={`Use ${plan.name}`}
-        subtitle={
-          standing.status === 'paused'
-            ? `You left it in ${weekOfText(standing.week, standing.cycleLength)}.`
-            : undefined
-        }
-        actions={continueActions}
+        visible={ask === 'reset'}
+        title="Reset to original?"
+        subtitle="The saved example will use its original week and workout settings."
+        actions={[{ label: 'Reset example', destructive: true, onPress: () => {
+          if (resetExamplePlan(plan.id)) router.dismissTo('/plans');
+        } }]}
         onClose={() => setAsk(null)}
       />
       <Sheet
