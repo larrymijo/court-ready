@@ -79,16 +79,17 @@ export default function ProgressScreen() {
   const thisWeek = muscleSets(workoutsInWeek(workouts, monday), lookup.find);
   const planned: Partial<Record<MuscleGroup, number>> =
     plan && week ? plannedMuscleSets(plan, week.phase, lookup.find) : {};
-  const sessionsText = plan ? plural(planFacts(plan).gymPerWeek, 'session') : 'sessions';
+  const gymPlanned = plan ? planFacts(plan).gymPerWeek : 0;
+  const sessionsText = plan ? plural(gymPlanned, 'session') : 'sessions';
 
   // Sessions and minutes count gym and sport; the planned number is the active plan's required sessions.
   const weekNow = weekSummary(workouts, monday);
   const weekView = plan ? planWeekView(plan, planState[plan.id], workouts, today) : null;
+  const sessionLabel = (weekView?.sessionsPlannedAll ?? weekNow.sessions) === 1 ? 'session' : 'sessions';
   const perWeek = Array.from({ length: 8 }, (_, i) => {
     const m = addDaysISO(monday, -7 * (7 - i));
     return { monday: m, ...weekKindCounts(workouts, m) };
   });
-  const gymPlanned = plan ? planFacts(plan).gymPerWeek : 0;
   const maxCount = Math.max(gymPlanned, 1, ...perWeek.map((w) => w.gym + w.sport));
 
   const save = () => {
@@ -252,7 +253,7 @@ export default function ProgressScreen() {
               </View>
             );
           })}
-          <Txt v="caption">Main muscle counts 1 set, helper muscles ½. The target is what your {sessionsText} prescribe this week.</Txt>
+          <Txt v="caption">Main muscle counts 1 set, helper muscles ½. The target is what your {sessionsText} {gymPlanned === 1 ? 'prescribes' : 'prescribe'} this week.</Txt>
         </Card>
       )}
 
@@ -261,7 +262,7 @@ export default function ProgressScreen() {
         <Row gap={S.md} align="flex-start">
           <Stat
             value={weekView ? `${weekView.sessionsDoneAll} of ${weekView.sessionsPlannedAll}` : String(weekNow.sessions)}
-            label={weekView ? 'planned sessions done this week' : 'sessions this week'}
+            label={weekView ? `planned ${sessionLabel} done this week` : `${sessionLabel} this week`}
           />
           <Stat value={formatDuration(weekNow.minutes * 60_000)} label="time this week" />
         </Row>

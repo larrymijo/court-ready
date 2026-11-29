@@ -31,7 +31,7 @@ export default function PlanOptionsScreen() {
       <EditorSelect label="Weight progression" value={draft.progression}
         options={[{ value: 'progress', label: 'Add reps, then weight' }, { value: 'maintain', label: 'Hold weights' }]}
         onChange={(value) => edit((plan) => setProgression(plan, value))} />
-      {draft.cycle ? <Txt v="small">This example uses its {draft.cycle.phases.length}-week cycle.</Txt> : (
+      {draft.cycle ? <Txt v="small">This {draft.example ? 'example' : 'plan'} uses its {draft.cycle.phases.length}-week cycle.</Txt> : (
         <EditorSelect label="Lighter week" value={draft.lighterWeekEvery ?? 0}
           options={[{ value: 0, label: 'Off' }, ...[4, 5, 6, 7, 8].map((value) => ({ value, label: `Every ${value} weeks` }))]}
           onChange={(value) => edit((plan) => setLighterWeek(plan, value || null))} />

@@ -11,7 +11,7 @@ import { REST_BAR_SPACE, RestTimerBar } from '@/components/workout/RestTimerBar'
 import { WarmupCard } from '@/components/workout/WarmupCard';
 import { WorkoutExerciseCard } from '@/components/workout/WorkoutExerciseCard';
 import { checklist } from '@/data/checklists';
-import { formatElapsed, formatVolume } from '@/lib/format';
+import { formatElapsed, formatVolume, plural } from '@/lib/format';
 import { confirm, successFeedback } from '@/lib/platform';
 import { workoutVolume } from '@/lib/stats';
 import { cooldownOf, groupHeaderFor, planWorkoutOf, warmupKindOf, workoutPhaseText } from '@/lib/workoutPlan';
@@ -127,7 +127,7 @@ export default function WorkoutScreen() {
         <View style={styles.headerMiddle}>
           <Text style={styles.timer}>{formatElapsed(now - active.startedAt)}</Text>
           <Text style={styles.headerSub} numberOfLines={1}>
-            {doneSets} of {sets.length} sets · {formatVolume(volume)}
+            {doneSets} of {plural(sets.length, 'set')} · {formatVolume(volume)}
           </Text>
         </View>
         <View style={[styles.headerSide, { alignItems: 'flex-end' }]}>

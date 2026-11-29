@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Check, Sheet, Txt } from '@/components/ui';
 import { DAY_LONG } from '@/data/schedule';
+import { plural } from '@/lib/format';
 import { chooseWorkoutView, type ChooseSportItem, type ChooseWorkoutItem } from '@/lib/planView';
 import type { Plan, Workout } from '@/lib/types';
 import { C, S } from '@/theme';
@@ -14,7 +15,7 @@ function lower(s: string): string {
 }
 
 function lineFor(item: ChooseWorkoutItem, where: 'today' | 'week' | 'other'): string {
-  if (where === 'other') return `${item.exerciseCount} exercises · ${item.minutes} min`;
+  if (where === 'other') return `${plural(item.exerciseCount, 'exercise')} · ${item.minutes} min`;
   const day = item.plannedWeekday != null ? DAY_LONG[item.plannedWeekday] : undefined;
   if (item.done && where === 'week') {
     return `Done on ${item.doneOnWeekday != null ? DAY_LONG[item.doneOnWeekday] : (day ?? 'this week')}`;
@@ -22,7 +23,8 @@ function lineFor(item: ChooseWorkoutItem, where: 'today' | 'week' | 'other'): st
   const parts: string[] = [];
   if (item.optional) parts.push('Optional');
   if (where === 'week' && day) parts.push(day);
-  if (!item.optional && item.focus) parts.push(where === 'week' ? lower(item.focus) : item.focus);
+  const focus = item.focus.trim();
+  if (!item.optional && focus) parts.push(where === 'week' ? lower(focus) : focus);
   parts.push(`${item.minutes} min`);
   return parts.join(' · ');
 }

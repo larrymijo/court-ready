@@ -12,13 +12,15 @@ import { applyWebPolish } from '@/lib/webPolish';
 import { useHydrated } from '@/store/useStore';
 import { C, navTheme, T } from '@/theme';
 
+export const unstable_settings = { anchor: '(tabs)' };
+
 SplashScreen.preventAutoHideAsync().catch(() => {});
 applyWebPolish();
 registerServiceWorker();
 
 /**
  * Back button for the web app's title bar: a full 44 px target in place of the stock 30 px one.
- * A page opened directly (a reload, a link) has nowhere to go back to, so there it goes to Today.
+ * If there's no screen to go back to, it goes to Today.
  */
 function WebBackButton({ canGoBack }: { canGoBack?: boolean }) {
   return (

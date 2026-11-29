@@ -1,3 +1,4 @@
+import { plural } from '@/lib/format';
 import type { ExerciseDef, GymWorkout, MuscleGroup } from '@/lib/types';
 
 /** What the summary helpers read of a workout. */
@@ -43,5 +44,5 @@ export function routineAreas(routine: Summarised, getExercise: (id: string) => E
  * (game mode skips the split squats).
  */
 export function routineSummary(routine: Summarised, exercises: number = routine.items.length): string {
-  return `${routine.focus} · ${exercises} exercise${exercises === 1 ? '' : 's'} · about ${routine.minutes} min`;
+  return [routine.focus.trim(), plural(exercises, 'exercise'), `about ${routine.minutes} min`].filter(Boolean).join(' · ');
 }

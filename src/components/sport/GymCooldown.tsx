@@ -6,7 +6,7 @@ import { ChecklistCard } from '@/components/ChecklistCard';
 import { SessionBar } from '@/components/sport/SessionBar';
 import { Button, Card, Check, IconButton, ProgressBar, Row, Txt } from '@/components/ui';
 import { useExerciseLookup } from '@/store/useExerciseLookup';
-import { formatElapsed } from '@/lib/format';
+import { formatElapsed, plural } from '@/lib/format';
 import { useNow } from '@/lib/useNow';
 import type { Checklist, Workout } from '@/lib/types';
 import { useStore } from '@/store/useStore';
@@ -38,6 +38,8 @@ export function GymCooldown({
   const sets = workout.exercises.flatMap((e) => e.sets);
   const doneSets = sets.filter((s) => s.done).length;
   const allDone = doneSets === sets.length;
+  const setProgress = `${doneSets} of ${plural(sets.length, 'set')}`;
+  const allDoneText = sets.length === 1 ? '1 set done' : 'all sets done';
   const last = workout.exercises[workout.exercises.length - 1];
   const lastDone = last ? last.sets.filter((s) => s.done).length : 0;
 
@@ -50,7 +52,7 @@ export function GymCooldown({
         <View style={styles.middle}>
           <Text style={styles.timer}>{formatElapsed(now - workout.startedAt)}</Text>
           <Text style={styles.sub}>
-            {doneSets} of {sets.length} sets
+            {setProgress}
           </Text>
         </View>
         <View style={styles.side} />
@@ -62,7 +64,7 @@ export function GymCooldown({
       <ScrollView contentContainerStyle={styles.body}>
         <View style={{ gap: 2 }}>
           <Txt v="label" numberOfLines={1}>
-            {workout.name} · {allDone ? 'all sets done' : `${doneSets} of ${sets.length} sets done`}
+            {workout.name} · {allDone ? allDoneText : `${setProgress} done`}
           </Txt>
           <Txt v="h1" accessibilityRole="header">
             Cool down, then finish

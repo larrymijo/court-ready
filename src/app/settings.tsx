@@ -29,6 +29,10 @@ const ICON_STEPS = [
   'Check that the summary matches. Then delete the old icon and use only the new one: two icons can keep two separate copies of your data.',
 ];
 
+function draftLossWarning(): string {
+  return useStore.getState().planDraft ? ' Your unsaved plan draft will be discarded too.' : '';
+}
+
 export default function SettingsScreen() {
   const settings = useStore((s) => s.settings);
   const update = useStore((s) => s.updateSettings);
@@ -74,23 +78,28 @@ export default function SettingsScreen() {
   const onRestoreCopy = async () => {
     const ok = await confirm(
       'Go back to the earlier copy?',
-      'This replaces your workouts, weigh-ins, plans, custom exercises and settings with the copy from before the update. Anything logged since then is lost, so export a backup first.',
+      'This replaces your workouts, weigh-ins, plans, custom exercises and settings with the copy from before the update. Anything logged since then is lost, so export a backup first.' + draftLossWarning(),
       'Go back',
       true,
     );
     if (!ok) return;
     const res = await restoreSafetyCopy();
-    if (res.ok) notify('Restored', `${plural(res.workouts, 'workout')} are back from the earlier copy.`);
+    if (res.ok) notify('Restored', `${plural(res.workouts, 'workout')} ${res.workouts === 1 ? 'is' : 'are'} back from the earlier copy.`);
     else notify('Couldn’t go back', res.error);
   };
 
   const runImport = async (text: string) => {
-    const ok = await confirm('Import data?', 'This replaces your current workouts, weigh-ins, plans, custom exercises and settings.', 'Import', true);
+    const ok = await confirm(
+      'Import data?',
+      'This replaces your current workouts, weigh-ins, plans, custom exercises and settings.' + draftLossWarning(),
+      'Import',
+      true,
+    );
     if (!ok) return;
     const res = importData(text.trim());
     if (res.ok) {
       setImportText('');
-      notify('Imported', `${res.workouts} workouts restored.`);
+      notify('Imported', `${plural(res.workouts, 'workout')} restored.`);
     } else {
       notify('Import failed', res.error);
     }
@@ -108,7 +117,7 @@ export default function SettingsScreen() {
   const onReset = async () => {
     const ok = await confirm(
       'Delete everything?',
-      `Your ${plural(workouts.length, 'workout')}, weigh-ins and custom exercises will be deleted. Plans and settings will reset to their defaults. Export first if you want a backup.`,
+      `Your ${plural(workouts.length, 'workout')}, weigh-ins and custom exercises will be deleted. Plans and settings will reset to their defaults. Export first if you want a backup.${draftLossWarning()}`,
       'Delete all',
       true,
     );

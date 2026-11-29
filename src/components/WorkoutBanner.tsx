@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useSportNow } from '@/components/sport/useSportNow';
 import { sportDef } from '@/data/sports';
-import { formatClock, formatElapsed } from '@/lib/format';
+import { formatClock, formatElapsed, plural } from '@/lib/format';
 import { playElapsedMs } from '@/lib/sportClock';
 import type { ActiveSport } from '@/lib/types';
 import { useNow } from '@/lib/useNow';
@@ -33,7 +33,7 @@ export function WorkoutBanner({ bottom }: { bottom: number }) {
           {active.name}
         </Text>
         <Text style={styles.sub} numberOfLines={1}>
-          {formatElapsed(now - active.startedAt)} · {done} of {total} sets
+          {formatElapsed(now - active.startedAt)} · {done} of {plural(total, 'set')}
           {restLeft > 0 ? ` · rest ${formatClock(restLeft)}` : ''}
         </Text>
       </View>

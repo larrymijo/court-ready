@@ -24,7 +24,7 @@ const PR_LABEL: Record<PR['kind'], string> = {
 };
 
 function prValue(pr: PR): string {
-  if (pr.kind === 'reps') return `${pr.reps} reps`;
+  if (pr.kind === 'reps') return plural(pr.reps, 'rep');
   if (pr.kind === 'e1rm') return `${formatKg(Math.round(pr.value * 10) / 10)} kg (${formatKg(pr.weight)} × ${pr.reps})`;
   if (pr.kind === 'volume') return `${formatKg(pr.weight)} kg × ${pr.reps}`;
   return `${formatKg(pr.weight)} kg × ${pr.reps}`;

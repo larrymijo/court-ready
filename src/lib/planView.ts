@@ -7,6 +7,7 @@ import { examplePlans } from '@/data/plan-templates';
 import { DAY_LONG } from '@/data/schedule';
 import { SPORTS } from '@/data/sports';
 import { addDaysISO, daysBetween, isoFromTimestamp, mondayOfISO, parseISODate, weekdayIndex } from '@/lib/dates';
+import { plural } from '@/lib/format';
 import {
   daySessions,
   planPosition,
@@ -476,7 +477,8 @@ export function weekSessionLine(day: WeekDayView, session: WeekSessionView): str
     if (!session.optional) return 'Sport';
     return day.sessions.length === 1 ? 'Sport · optional, or rest' : 'Sport · optional';
   }
-  const parts: string[] = [session.optional ? 'Optional' : session.focus];
+  const focus = session.optional ? 'Optional' : session.focus.trim();
+  const parts = focus ? [focus] : [];
   if (session.done) {
     const at = session.doneOnWeekday;
     parts.push(at == null || at === day.weekday ? 'done' : `done ${DAY_LONG[at]}`);
@@ -512,9 +514,11 @@ export function gameModeHintText(sessionName: string): string {
 /** "3 gym and 2 sport sessions a week", "4 gym sessions a week". */
 export function sessionsPerWeekText(facts: Pick<PlanFacts, 'gymPerWeek' | 'sportPerWeek'>): string {
   const { gymPerWeek: g, sportPerWeek: s } = facts;
-  if (g > 0 && s > 0) return `${g} gym and ${s} sport sessions a week`;
-  if (s > 0) return `${s} sport ${s === 1 ? 'session' : 'sessions'} a week`;
-  return `${g} gym ${g === 1 ? 'session' : 'sessions'} a week`;
+  if (g > 0 && s > 0) {
+    const gym = g === 1 || s === 1 ? plural(g, 'gym session') : `${g} gym`;
+    return `${gym} and ${plural(s, 'sport session')} a week`;
+  }
+  return s > 0 ? `${plural(s, 'sport session')} a week` : `${plural(g, 'gym session')} a week`;
 }
 
 function listWithAnd(names: string[]): string {
@@ -554,7 +558,8 @@ export function planDescription(plan: Plan): string {
   }
   if (extra.length > 0) {
     const names = listWithAnd(extra.map((w) => w.name));
-    text = text ? `${text}, plus an optional ${names}` : `Optional: ${names}`;
+    const optionalWorkouts = extra.length === 1 ? `an optional ${names}` : `${names} as optional workouts`;
+    text = text ? `${text}, plus ${optionalWorkouts}` : `Optional: ${names}`;
   }
   if (!text) text = anySport ? 'Sport sessions' : 'No sessions planned yet';
   return `${text}. ${anyGym && anySport ? 'Gym and sport.' : anySport ? 'Sport only.' : 'Gym only.'}`;
@@ -580,16 +585,19 @@ export function weekOfText(week: number, cycleLength: number | null): string {
 /** The line under a plan's name in the plan list. */
 export function planListLine(plan: Plan, standing: PlanStanding): string {
   const facts = planFacts(plan);
-  const kind = facts.mixesGymAndSport ? 'Gym and sport' : facts.workoutNames.join(', ');
+  const sportOnly = facts.workoutNames.length === 0 && plan.sports.length > 0;
+  const kind = facts.mixesGymAndSport ? 'Gym and sport' : sportOnly ? 'Sport only' : facts.workoutNames.join(', ');
+  const prefix = kind ? `${kind} · ` : '';
   switch (standing.status) {
     case 'active':
-      return `${kind} · ${weekOfText(standing.week, standing.cycleLength)}`;
+      return `${prefix}${weekOfText(standing.week, standing.cycleLength)}`;
     case 'paused':
-      return `${kind} · paused at ${weekOfText(standing.week, standing.cycleLength)}`;
+      return `${prefix}paused at ${weekOfText(standing.week, standing.cycleLength)}`;
     case 'notStarted':
-      return `${kind} · starts in ${standing.daysUntilStart} ${standing.daysUntilStart === 1 ? 'day' : 'days'}`;
+      return `${prefix}starts in ${plural(standing.daysUntilStart, 'day')}`;
     default:
-      return `${kind} · ${sessionsPerWeekText(facts)}`;
+      if (sportOnly && facts.sportPerWeek === 0) return kind;
+      return `${prefix}${sessionsPerWeekText(facts)}`;
   }
 }
 

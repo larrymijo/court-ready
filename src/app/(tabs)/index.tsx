@@ -269,7 +269,7 @@ function PlanCard({ plan, view }: { plan: Plan; view: ReturnType<typeof planWeek
         )}
         {view.sessionsPlannedAll > 0 ? (
           <Txt v="small">
-            {view.sessionsDoneAll} of {view.sessionsPlannedAll} sessions
+            {view.sessionsDoneAll} of {plural(view.sessionsPlannedAll, 'session')}
           </Txt>
         ) : null}
       </Row>

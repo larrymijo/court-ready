@@ -38,7 +38,7 @@ export default function PlanPage() {
   const plans = useStore((s) => s.plans);
   const lookup = useExerciseLookup();
   const activePlanId = useStore((s) => s.activePlanId);
-  const hasDraft = useStore((s) => !!s.planDraft);
+  const draftId = useStore((s) => s.planDraft?.id);
   const deletePlan = useStore((s) => s.deletePlan);
   const resetExamplePlan = useStore((s) => s.resetExamplePlan);
   const [ask, setAsk] = useState<'delete' | 'reset' | null>(null);
@@ -51,6 +51,7 @@ export default function PlanPage() {
   const facts = planFacts(plan);
   const lighter = lighterWeekTile(plan);
   const others = plans.filter((p) => p.id !== plan.id);
+  const draftLossWarning = draftId === plan.id ? ' Your unsaved changes to this plan will be discarded.' : '';
 
   const del = async () => {
     if (others.length === 0) return;
@@ -58,7 +59,12 @@ export default function PlanPage() {
       setAsk('delete');
       return;
     }
-    const ok = await confirm(`Delete “${plan.name}”?`, 'Your workout history stays. Only the plan is removed.', 'Delete', true);
+    const ok = await confirm(
+      `Delete “${plan.name}”?`,
+      'Your workout history stays.' + (draftLossWarning || ' Only the plan is removed.'),
+      'Delete',
+      true,
+    );
     if (ok && deletePlan(plan.id)) router.replace('/plans');
   };
 
@@ -146,7 +152,7 @@ export default function PlanPage() {
           })}
         </Card>
 
-        <SectionTitle title="Workouts" />
+        {plan.workouts.length > 0 ? <SectionTitle title="Workouts" /> : null}
         {plan.workouts.map((w) => {
           const items = w.items.filter((i) => lookup.available(i.exerciseId));
           return (
@@ -185,7 +191,7 @@ export default function PlanPage() {
         <Button variant="secondary" title="Edit plan" onPress={() => openDraft(plan.id)} />
         <Button variant="secondary" title="Make a copy" onPress={() => openDraft(plan.id, true)} />
         {plan.example ? <Button variant="outline" title="Reset to original" onPress={() => setAsk('reset')} /> : null}
-        {hasDraft ? <Txt v="caption">Starting another edit replaces the current draft.</Txt> : null}
+        {draftId !== undefined ? <Txt v="caption">Starting another edit replaces the current draft.</Txt> : null}
         {others.length > 0 ? (
           <Button variant="danger" title="Delete plan" style={{ alignSelf: 'center' }} onPress={del} />
         ) : (
@@ -206,7 +212,7 @@ export default function PlanPage() {
       <Sheet
         visible={ask === 'reset'}
         title="Reset to original?"
-        subtitle="The saved example will use its original week and workout settings."
+        subtitle={'The saved example will use its original week and workout settings.' + draftLossWarning}
         actions={[{ label: 'Reset example', destructive: true, onPress: () => {
           if (resetExamplePlan(plan.id)) backToPlans();
         } }]}
@@ -215,7 +221,7 @@ export default function PlanPage() {
       <Sheet
         visible={ask === 'delete'}
         title={`Delete “${plan.name}”?`}
-        subtitle="Your workout history stays. Pick the plan to use instead."
+        subtitle={'Your workout history stays. Pick the plan to use instead.' + draftLossWarning}
         actions={deleteActions}
         onClose={() => setAsk(null)}
       />

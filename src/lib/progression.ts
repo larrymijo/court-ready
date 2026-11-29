@@ -1,4 +1,4 @@
-import { formatKg } from '@/lib/format';
+import { formatKg, plural } from '@/lib/format';
 import { isWorkingSet } from '@/lib/stats';
 import type { ExerciseDef, SetTarget, Workout } from '@/lib/types';
 
@@ -55,7 +55,7 @@ export function suggestNext(ex: ExerciseDef, target: SetTarget, last: LastPerfor
     return {
       kind: 'start',
       weight: null,
-      message: `First time: pick a weight you can lift for ${target.repsMin} reps at RIR ${target.rir.split(' ')[0]}.`,
+      message: `First time: pick a weight you can lift for ${plural(target.repsMin, 'rep')} at RIR ${target.rir.split(' ')[0]}.`,
     };
   }
 

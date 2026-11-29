@@ -95,7 +95,7 @@ interface SetFormatInfo {
  */
 export function formatSet(ex: SetFormatInfo, weight: number | null, reps: number | null, compact = false): string {
   const r = reps ?? 0;
-  if (ex.tracking === 'reps') return compact ? `× ${r}` : `${r} reps`;
+  if (ex.tracking === 'reps') return compact ? `× ${r}` : plural(r, 'rep');
   const w = weight ?? 0;
   if (ex.equipment === 'bodyweight') {
     if (w <= 0) return `BW × ${r}`;

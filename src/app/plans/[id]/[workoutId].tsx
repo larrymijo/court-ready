@@ -8,7 +8,7 @@ import { BOTTOM_BAR_SPACE, BottomBar, Button, Card, ListRow, Row, RowBadge, Scre
 import { useExerciseLookup } from '@/store/useExerciseLookup';
 import { checklist } from '@/data/checklists';
 import { todayISO } from '@/lib/dates';
-import { formatClock, formatKg } from '@/lib/format';
+import { formatClock, formatKg, plural } from '@/lib/format';
 import { findWorkout, prescribeItem, workoutHardSets } from '@/lib/plans';
 import { planFacts, plannedDaysText } from '@/lib/planView';
 import { PHASES, repsText } from '@/lib/program';
@@ -53,7 +53,7 @@ export default function WorkoutPage() {
           </View>
           <Row gap={6} style={{ flexWrap: 'wrap' }}>
             {rhythm ? <Tag label={`Week ${pos.week} · ${PHASES[pos.phase].name}`} /> : null}
-            <Tag label={`${sets} sets`} />
+            <Tag label={plural(sets, 'set')} />
             <Tag label={`about ${workout.minutes} min`} />
             {workout.optional ? <Tag label="Optional" /> : null}
           </Row>

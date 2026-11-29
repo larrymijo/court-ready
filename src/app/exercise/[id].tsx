@@ -9,7 +9,7 @@ import { Bullet, Button, Card, Chip, EmptyState, Row, Screen, Segmented, StatTil
 import { painTone } from '@/components/workout/PainPicker';
 import { exerciseLabel, findExercise, getExercise } from '@/lib/exerciseCatalog';
 import { getMovementPair } from '@/lib/exerciseMedia';
-import { formatDate, formatKg, formatSet } from '@/lib/format';
+import { formatDate, formatKg, formatSet, plural } from '@/lib/format';
 import { exerciseUsage } from '@/lib/planView';
 import { confirm } from '@/lib/platform';
 import { repsText } from '@/lib/program';
@@ -212,7 +212,7 @@ export default function ExerciseScreen() {
                   {sets
                     .map((s) => {
                       if (!missing) return formatSet(ex, s.weight, s.reps, true);
-                      return s.weight == null ? `${s.reps ?? 0} reps` : `${formatKg(s.weight)} kg × ${s.reps ?? 0}`;
+                      return s.weight == null ? plural(s.reps ?? 0, 'rep') : `${formatKg(s.weight)} kg × ${s.reps ?? 0}`;
                     })
                     .join('   ·   ')}
                 </Txt>

@@ -12,7 +12,7 @@ import { useSportNow } from '@/components/sport/useSportNow';
 import { Button, Card, Tag, Txt } from '@/components/ui';
 import { checklist } from '@/data/checklists';
 import { sportDef } from '@/data/sports';
-import { formatElapsed } from '@/lib/format';
+import { formatElapsed, plural } from '@/lib/format';
 import { confirm, notify, successFeedback } from '@/lib/platform';
 import {
   clockHHMM,
@@ -149,7 +149,7 @@ function PlayingStage({ active, running, onDiscard }: { active: ActiveSport; run
   const elapsed = playElapsedMs(active.playStartedAt, now);
   const text = formatElapsed(elapsed);
   const totalSec = Math.floor(elapsed / 1000);
-  const spoken = `${Math.floor(totalSec / 60)} minutes ${totalSec % 60} seconds`;
+  const spoken = `${plural(Math.floor(totalSec / 60), 'minute')} ${plural(totalSec % 60, 'second')}`;
   return (
     <>
       <View style={styles.playing}>
