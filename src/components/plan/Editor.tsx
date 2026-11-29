@@ -5,7 +5,7 @@ import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
 
 import { BOTTOM_BAR_SPACE, BottomBar, Button, fieldStyle, ListRow, Screen, Sheet, Txt } from '@/components/ui';
 import { renamePlan } from '@/lib/planEdit';
-import { editorNumberChange, plansExitRoutes } from '@/lib/planEditorView';
+import { editorNumberBlur, editorNumberChange, plansExitRoutes } from '@/lib/planEditorView';
 import type { Plan } from '@/lib/types';
 import { useStore } from '@/store/useStore';
 import { C, S, SIZE } from '@/theme';
@@ -100,15 +100,15 @@ export function useOpenDraft() {
   return { openDraft, confirmation };
 }
 
-export function EditorField({ label, value, onChangeText, hint, ...props }: {
+export function EditorField({ label, value, onChangeText, onBlur, hint, ...props }: {
   label: string; value: string; onChangeText: (value: string) => void; hint?: string;
-} & Pick<TextInputProps, 'inputMode' | 'placeholder' | 'maxLength' | 'onFocus'>) {
+} & Pick<TextInputProps, 'inputMode' | 'placeholder' | 'maxLength' | 'onFocus' | 'onBlur'>) {
   // Keep partial input (like a minus sign or a trailing space) visible while the field has focus.
   const [typed, setTyped] = useState<string | null>(null);
   return (
     <View style={{ gap: S.xs, flex: 1, minWidth: 0 }}>
       <Txt v="caption">{label}</Txt>
-      <TextInput {...props} value={typed ?? value} onBlur={() => setTyped(null)}
+      <TextInput {...props} value={typed ?? value} onBlur={(event) => { setTyped(null); onBlur?.(event); }}
         onChangeText={(text) => { setTyped(text); onChangeText(text); }}
         style={[fieldStyle, { width: '100%', minWidth: 0 }]} accessibilityLabel={label}
         accessibilityHint={hint} placeholderTextColor={C.textFaint} />
@@ -121,16 +121,25 @@ export function EditorNumber({ label, value, onChange, min = 0, max, optional, d
   label: string; value?: number; onChange: (value?: number) => void;
   min?: number; max: number; optional?: boolean; decimal?: boolean;
 }) {
-  const editValues = useRef({ initial: value, applied: value });
+  const editValues = useRef<{ initial?: number; applied?: number; text?: string }>({ initial: value, applied: value });
+  const range = { min, max, optional, decimal };
+  const apply = (nextValue: number | undefined) => {
+    const edit = editValues.current;
+    if (Object.is(nextValue, edit.applied)) return;
+    edit.applied = nextValue;
+    onChange(nextValue);
+  };
   return <EditorField label={label} value={value == null ? '' : String(value)} hint={`${min} to ${max}`}
     onFocus={() => { editValues.current = { initial: value, applied: value }; }}
     onChangeText={(text) => {
       const edit = editValues.current;
-      const change = editorNumberChange(text, { min, max, optional, decimal, initialValue: edit.initial });
-      if (change && !Object.is(change.value, edit.applied)) {
-        edit.applied = change.value;
-        onChange(change.value);
-      }
+      edit.text = text;
+      const change = editorNumberChange(text, { ...range, initialValue: edit.initial });
+      if (change) apply(change.value);
+    }}
+    onBlur={() => {
+      const { text, initial } = editValues.current;
+      if (text !== undefined) apply(editorNumberBlur(text, { ...range, initialValue: initial }));
     }}
     inputMode={min < 0 ? 'text' : decimal ? 'decimal' : 'numeric'} />;
 }

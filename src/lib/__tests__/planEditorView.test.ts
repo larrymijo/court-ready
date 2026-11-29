@@ -6,7 +6,7 @@ import {
   renamePlan, updateGymWorkout, updateSportSession,
 } from '@/lib/planEdit';
 import {
-  checklistChoices, editorDay, editorNumberChange, editorSaveProblem, editorTotals, editorWeek, fieldNumber,
+  checklistChoices, editorDay, editorNumberBlur, editorNumberChange, editorSaveProblem, editorTotals, editorWeek, fieldNumber,
   plansExitRoutes, pruneEmptyWorkouts, resolveDraftChecklists, setEditorSessionOptional,
 } from '@/lib/planEditorView';
 
@@ -133,4 +133,21 @@ it('ignores partial numbers and clears only optional fields', () => {
   for (const text of ['', '-', '4.']) expect(editorNumberChange(text, field)).toBeUndefined();
   expect(editorNumberChange('', { ...field, optional: true })).toEqual({ value: undefined });
   expect(editorNumberChange('-0,5', { ...field, min: -10, decimal: true })).toEqual({ value: -0.5 });
+});
+
+it('restores the starting value when an invalid or unfinished entry blurs', () => {
+  const field = { min: 1, max: 600, initialValue: 45 };
+  for (const text of ['', ' ', '-', '9a', '1.2.3', '0', '900', '900.', '1.2']) {
+    expect(editorNumberBlur(text, field)).toBe(45);
+  }
+  expect(editorNumberBlur('1.2.', { ...field, decimal: true })).toBe(45);
+  expect(editorNumberBlur('-', { ...field, optional: true })).toBe(45);
+});
+
+it('commits valid entries with a trailing separator and preserves optional clearing on blur', () => {
+  const field = { min: -10, max: 10, initialValue: 3 };
+  expect(editorNumberBlur(' 4. ', field)).toBe(4);
+  expect(editorNumberBlur('-4,', field)).toBe(-4);
+  expect(editorNumberBlur('-0,5', { ...field, decimal: true })).toBe(-0.5);
+  expect(editorNumberBlur('', { ...field, optional: true })).toBeUndefined();
 });

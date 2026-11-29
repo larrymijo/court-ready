@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 
 import { ItemBadge } from '@/components/ItemBadge';
 import { EditorField, EditorHeading, EditorMissing, EditorNumber, EditorPage, EditorSelect, useDraft } from '@/components/plan/Editor';
-import { Button, Card, ListRow, Row, SectionTitle, Sheet, Txt } from '@/components/ui';
+import { Button, Card, Divider, ListRow, Row, SectionTitle, Sheet, Txt } from '@/components/ui';
 import { DAY_LONG } from '@/data/schedule';
 import { formatClock } from '@/lib/format';
 import { removeGymWorkout, shiftWorkoutItem, suggestChecklists, updateGymWorkout } from '@/lib/planEdit';
@@ -52,6 +52,7 @@ export default function EditGymScreen() {
     returnToEditor();
   };
   const suggestion = suggestChecklists(workout, lookup.find);
+  const workoutName = workout.name.trim();
   return (
     <EditorPage primary={{ title: 'Done', onPress: done }} problem={problem ? gymProblem(workout) : undefined}>
       <EditorHeading label={DAY_LONG[day]} title={workout.name || 'New gym workout'} />
@@ -66,21 +67,21 @@ export default function EditGymScreen() {
         {workout.items.length ? workout.items.map((item, index) => {
           const name = lookup.get(item.exerciseId).name;
           return (
-            <ListRow key={item.key} title={name}
-              subtitle={`${item.sets} × ${repsText(item, item.perSide)} · ${formatClock(item.restSec)} rest${item.group ? ' · Superset' : ''}`}
-              subtitleLines={2} leading={<ItemBadge label={String(index + 1)} superset={!!item.group} />} chevron
-              divider={index < workout.items.length - 1}
-              onPress={() => router.push({ pathname: '/plans/editor/exercise', params: { day, workoutId: workout.id, itemKey: item.key } })}
-              trailing={(
-                <Row gap={S.xs}>
-                  <Button title="↑" variant="secondary" size="small" accessibilityLabel={`Move ${name} up`}
-                    disabled={index === 0} style={{ minWidth: SIZE.touch, paddingHorizontal: 0 }}
-                    onPress={() => edit((plan) => shiftWorkoutItem(plan, workout.id, item.key, -1))} />
-                  <Button title="↓" variant="secondary" size="small" accessibilityLabel={`Move ${name} down`}
-                    disabled={index === workout.items.length - 1} style={{ minWidth: SIZE.touch, paddingHorizontal: 0 }}
-                    onPress={() => edit((plan) => shiftWorkoutItem(plan, workout.id, item.key, 1))} />
-                </Row>
-              )} />
+            <Fragment key={item.key}>
+              <ListRow title={name}
+                subtitle={`${item.sets} × ${repsText(item, item.perSide)} · ${formatClock(item.restSec)} rest${item.group ? ' · Superset' : ''}`}
+                subtitleLines={2} leading={<ItemBadge label={String(index + 1)} superset={!!item.group} />} chevron
+                onPress={() => router.push({ pathname: '/plans/editor/exercise', params: { day, workoutId: workout.id, itemKey: item.key } })} />
+              <Row gap={S.xs} style={{ justifyContent: 'flex-end', paddingBottom: S.xs }}>
+                <Button title="↑" variant="secondary" size="small" accessibilityLabel={`Move ${name} up`}
+                  disabled={index === 0} style={{ minWidth: SIZE.touch, paddingHorizontal: 0 }}
+                  onPress={() => edit((plan) => shiftWorkoutItem(plan, workout.id, item.key, -1))} />
+                <Button title="↓" variant="secondary" size="small" accessibilityLabel={`Move ${name} down`}
+                  disabled={index === workout.items.length - 1} style={{ minWidth: SIZE.touch, paddingHorizontal: 0 }}
+                  onPress={() => edit((plan) => shiftWorkoutItem(plan, workout.id, item.key, 1))} />
+              </Row>
+              {index < workout.items.length - 1 ? <Divider /> : null}
+            </Fragment>
           );
         }) : <Txt v="small">Select one or more exercises from the Library.</Txt>}
       </Card>
@@ -90,7 +91,7 @@ export default function EditGymScreen() {
       <EditorSelect label="Cool-down" value={workout.cooldown ?? cooldownOf(workout)?.id ?? ''}
         options={checklistChoices('gym', 'cooldown', suggestion.cooldown)} onChange={(cooldown) => patch({ cooldown })} />
       <Button title="Delete workout" variant="danger" onPress={() => setDeleteOpen(true)} />
-      <Sheet visible={deleteOpen} title={`Delete “${workout.name}”?`}
+      <Sheet visible={deleteOpen} title={workoutName ? `Delete “${workoutName}”?` : 'Delete this workout?'}
         subtitle="It leaves every day of this draft. Finished workouts stay in History. Your saved plan changes only when you save."
         onClose={() => setDeleteOpen(false)} actions={[{ label: 'Delete workout', destructive: true, onPress: deleteWorkout }]} />
     </EditorPage>

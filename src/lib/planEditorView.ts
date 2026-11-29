@@ -140,12 +140,22 @@ export function fieldNumber(text: string): number | undefined {
   return Number.isFinite(number) ? number : undefined;
 }
 
-export function editorNumberChange(text: string, { min, max, optional, decimal, initialValue }: {
+type EditorNumberOptions = {
   min: number; max: number; optional?: boolean; decimal?: boolean; initialValue: number | undefined;
-}): { value: number | undefined } | undefined {
+};
+
+export function editorNumberChange(
+  text: string, { min, max, optional, decimal, initialValue }: EditorNumberOptions,
+): { value: number | undefined } | undefined {
   const trimmed = text.trim();
   if (optional && !trimmed) return { value: undefined };
   const value = fieldNumber(trimmed);
   if (value !== undefined && value >= min && value <= max && (decimal || Number.isInteger(value))) return { value };
   if (COMPLETE_NUMBER.test(trimmed)) return { value: initialValue };
+}
+
+export function editorNumberBlur(text: string, options: EditorNumberOptions): number | undefined {
+  const completeText = text.trim().replace(/^(-?\d+)[.,]$/, '$1');
+  const change = editorNumberChange(completeText, options);
+  return change ? change.value : options.initialValue;
 }
