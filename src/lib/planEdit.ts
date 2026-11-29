@@ -1,7 +1,7 @@
 import { sportDef } from '@/data/sports';
 import { defaultRest, isLoggableExercise } from '@/lib/exerciseCatalog';
 import { uid } from '@/lib/id';
-import { daySessions, findSportSession, findWorkout, resolveSession, sessionRefId, workoutHardSets } from '@/lib/plans';
+import { daySessions, findSportSession, findWorkout, resolveSession, sessionKey, sessionRefId, workoutHardSets } from '@/lib/plans';
 import { plannedMuscleSets } from '@/lib/stats';
 import type { ExerciseDef, GymWorkout, MuscleGroup, Plan, PlanDay, PlanTargets, RoutineItem, SessionRef, SportId, SportSession } from '@/lib/types';
 
@@ -63,8 +63,12 @@ function moved<T>(items: T[], from: number, to: number): T[] {
 
 export function addSessionToDay(plan: Plan, day: number, ref: SessionRef, optional?: boolean): Plan {
   if (!resolveSession(plan, ref)) return plan;
-  const entry = optional === undefined ? { ref: { ...ref } } : { ref: { ...ref }, optional };
-  return editDay(plan, day, (current) => ({ ...current, sessions: [...current.sessions, entry] }));
+  return editDay(plan, day, (current) => {
+    const id = sessionRefId(ref);
+    if (current.sessions.some((entry) => entry.ref.kind === ref.kind && sessionRefId(entry.ref) === id)) return current;
+    const entry = optional === undefined ? { ref: { ...ref } } : { ref: { ...ref }, optional };
+    return { ...current, sessions: [...current.sessions, entry] };
+  });
 }
 
 export function moveSession(plan: Plan, day: number, from: number, to: number): Plan {
@@ -92,10 +96,17 @@ export function removeSessionFromDay(plan: Plan, day: number, index: number): Pl
 export function copyDay(plan: Plan, fromDay: number, toDay: number): Plan {
   const from = dayAt(plan, fromDay);
   if (!from?.sessions.length || fromDay === toDay) return plan;
-  return editDay(plan, toDay, (target) => ({
-    ...target,
-    sessions: [...target.sessions, ...from.sessions.map((s) => ({ ...s, ref: { ...s.ref } }))],
-  }));
+  return editDay(plan, toDay, (target) => {
+    const seen = new Set(target.sessions.map(({ ref }) => sessionKey(ref.kind, sessionRefId(ref))));
+    const sessions = [...target.sessions];
+    for (const entry of from.sessions) {
+      const key = sessionKey(entry.ref.kind, sessionRefId(entry.ref));
+      if (seen.has(key)) continue;
+      seen.add(key);
+      sessions.push({ ...entry, ref: { ...entry.ref } });
+    }
+    return sessions.length === target.sessions.length ? target : { ...target, sessions };
+  });
 }
 
 export function setDayNote(plan: Plan, day: number, note: string): Plan {
@@ -239,10 +250,45 @@ export function removeWorkoutItem(plan: Plan, workoutId: string, key: string): P
   });
 }
 
+export function removeExerciseFromPlan(plan: Plan, exerciseId: string): Plan {
+  let updated = plan;
+  for (const workout of plan.workouts) {
+    for (const item of workout.items) {
+      if (item.exerciseId === exerciseId) updated = removeWorkoutItem(updated, workout.id, item.key);
+    }
+  }
+  return updated;
+}
+
 export function moveWorkoutItem(plan: Plan, workoutId: string, from: number, to: number): Plan {
   return editWorkout(plan, workoutId, (workout) => {
     const items = moved(workout.items, from, to);
     return items === workout.items ? workout : withGroupedItems(workout, items);
+  });
+}
+
+function supersetEdge(items: RoutineItem[], index: number, direction: -1 | 1): number {
+  const group = items[index].group;
+  while (group && items[index + direction]?.group === group) index += direction;
+  return index;
+}
+
+export function shiftWorkoutItem(plan: Plan, workoutId: string, key: string, direction: -1 | 1): Plan {
+  return editWorkout(plan, workoutId, (workout) => {
+    const { items } = workout;
+    const index = items.findIndex((item) => item.key === key);
+    const neighbour = index + direction;
+    if (index < 0 || !validIndex(neighbour, items.length)) return workout;
+    const group = items[index].group;
+    if (group && items[neighbour].group === group) return { ...workout, items: moved(items, index, neighbour) };
+
+    const left = Math.min(index, neighbour);
+    const right = left + 1;
+    const start = supersetEdge(items, left, -1);
+    const end = supersetEdge(items, right, 1) + 1;
+    return { ...workout, items: [
+      ...items.slice(0, start), ...items.slice(right, end), ...items.slice(start, right), ...items.slice(end),
+    ] };
   });
 }
 
@@ -309,6 +355,17 @@ export function updateSportSession(plan: Plan, id: string, patch: SportPatch): P
 export function removeSportSession(plan: Plan, id: string): Plan {
   if (!findSportSession(plan, id)) return plan;
   return { ...plan, sports: plan.sports.filter((s) => s.id !== id), week: withoutReferences(plan, 'sport', id) };
+}
+
+export function pruneUnscheduledSports(plan: Plan): Plan {
+  const scheduled = new Set<string>();
+  for (const day of plan.week) {
+    for (const { ref } of day.sessions) {
+      if (ref.kind === 'sport') scheduled.add(ref.sessionId);
+    }
+  }
+  const sports = plan.sports.filter(({ id }) => scheduled.has(id));
+  return sports.length === plan.sports.length ? plan : { ...plan, sports };
 }
 
 export function setProgression(plan: Plan, progression: Plan['progression']): Plan {

@@ -27,14 +27,13 @@ export interface WorkoutPhaseText {
 }
 
 /**
- * The week tag and phase rule of a workout. The phase shows only when the workout's plan has a
- * cycle or a lighter week, as positionText does for the plan. A workout without a plan (an empty
- * one), or whose plan can't be found at all, shows the phase it saved.
+ * The week tag and phase rule of a workout come from its saved position. The default build phase
+ * is hidden when the workout's plan has no cycle or lighter week.
  */
 export function workoutPhaseText(plans: readonly Plan[], workout: Pick<Workout, 'planId' | 'week' | 'phase'>): WorkoutPhaseText {
   const plan = planOfWorkout(plans, workout);
   const saved = workout.phase ? PHASES[workout.phase] : undefined;
-  const phase = saved && (!plan || planFacts(plan).hasRhythm) ? saved : null;
+  const phase = saved && (workout.phase !== 'build' || !plan || planFacts(plan).hasRhythm) ? saved : null;
   return {
     tag: workout.week ? `Week ${workout.week}${phase ? ` · ${phase.name}` : ''}` : null,
     rule: phase ? phase.rule : null,

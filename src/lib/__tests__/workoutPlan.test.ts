@@ -103,6 +103,16 @@ describe('workoutPhaseText', () => {
     expect(workoutPhaseText([flat], { planId: 'flat', week: 2, phase: 'build' })).toEqual({ tag: 'Week 2', rule: null });
   });
 
+  it('keeps recorded non-build phases after the plan no longer has a rhythm', () => {
+    const edited = { ...MUSCLE_MASS, lighterWeekEvery: undefined };
+    for (const phase of ['learn', 'deload', 'push'] as const) {
+      expect(workoutPhaseText([edited], { planId: edited.id, week: 6, phase })).toEqual({
+        tag: oldTag(6, phase),
+        rule: PHASES[phase].rule,
+      });
+    }
+  });
+
   it('shows the saved phase of a deleted plan that is not an example, and nothing without a week or phase', () => {
     expect(workoutPhaseText(plans, { planId: 'mine', week: 2, phase: 'push' })).toEqual({ tag: oldTag(2, 'push'), rule: PHASES.push.rule });
     expect(workoutPhaseText(plans, { planId: 'court-ready' })).toEqual({ tag: null, rule: null });

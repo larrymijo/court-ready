@@ -8,7 +8,8 @@ import { STORE_KEY } from '@/lib/channel';
 import { isISODate, isoFromTimestamp, mondayOfISO, parseISODate, todayISO } from '@/lib/dates';
 import { defaultRest, findExercise, isLoggableExercise, makeCustomExercise, readCustomExercises, type CustomExerciseInput } from '@/lib/exerciseCatalog';
 import { uid } from '@/lib/id';
-import { addExercisesToWorkout, copyPlan, newPlan, newPlanId, removeWorkoutItem, validatePlan } from '@/lib/planEdit';
+import { addExercisesToWorkout, copyPlan, newPlan, newPlanId, removeExerciseFromPlan, validatePlan } from '@/lib/planEdit';
+import { findWorkout } from '@/lib/plans';
 import { lastPerformance } from '@/lib/progression';
 import { buildSportRecord, insertNewestFirst, minutesBetween, type SportPlanLink } from '@/lib/sportSession';
 import { detectPRs } from '@/lib/stats';
@@ -444,21 +445,10 @@ export const useStore = create<State>()(
         const { customExercises, plans, planDraft } = get();
         const exercise = customExercises.find((ex) => ex.id === id && !ex.archived);
         if (!exercise) return false;
-        let updatedDraft = planDraft;
-        if (planDraft) {
-          for (const workout of planDraft.workouts) {
-            for (const item of workout.items) {
-              if (updatedDraft && item.exerciseId === id) updatedDraft = removeWorkoutItem(updatedDraft, workout.id, item.key);
-            }
-          }
-        }
         set({
           customExercises: customExercises.map((ex) => ex === exercise ? { ...ex, archived: true } : ex),
-          plans: plans.map((plan) => ({
-            ...plan,
-            workouts: plan.workouts.map((w) => ({ ...w, items: w.items.filter((item) => item.exerciseId !== id) })),
-          })),
-          planDraft: updatedDraft,
+          plans: plans.map((plan) => removeExerciseFromPlan(plan, id)),
+          planDraft: planDraft && removeExerciseFromPlan(planDraft, id),
         });
         return true;
       },
@@ -475,11 +465,19 @@ export const useStore = create<State>()(
       },
 
       addPlanExercises: (planId, workoutId, exerciseIds) => {
-        const { plans, customExercises } = get();
+        const { plans, planDraft, customExercises } = get();
         const plan = plans.find((p) => p.id === planId);
         if (!plan) return 0;
-        const result = addExercisesToWorkout(plan, workoutId, exerciseIds, (id) => findExercise(id, customExercises));
-        if (result.added) set({ plans: plans.map((p) => p === plan ? result.plan : p) });
+        const find = (id: string) => findExercise(id, customExercises);
+        const result = addExercisesToWorkout(plan, workoutId, exerciseIds, find);
+        if (!result.added) return 0;
+
+        let updatedDraft = planDraft;
+        if (planDraft?.id === planId) {
+          const addedIds = findWorkout(result.plan, workoutId)!.items.slice(-result.added).map((item) => item.exerciseId);
+          updatedDraft = addExercisesToWorkout(planDraft, workoutId, addedIds, find).plan;
+        }
+        set({ plans: plans.map((p) => p === plan ? result.plan : p), planDraft: updatedDraft });
         return result.added;
       },
 

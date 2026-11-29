@@ -52,6 +52,23 @@ it('shows the Monday-first schedule and excludes optional sessions from the time
   expect(totals.muscles).toEqual(expect.arrayContaining([expect.objectContaining({ label: 'Hamstrings' })]));
 });
 
+it('hides zero-set muscle rows so all displayed bar ratios are finite', () => {
+  const plan = addSessionToDay(legs(), 0, gym);
+  const [workout] = plan.workouts;
+  const zeroSets = workout.items.map((item) => ({ ...item, sets: 0 }));
+  const allZero = { ...plan, workouts: [{ ...workout, items: zeroSets }] };
+  expect(editorTotals(newPlan('empty'), findExercise).muscles).toEqual([]);
+  expect(editorTotals(allZero, findExercise).muscles).toEqual([]);
+
+  const mixed = { ...plan, workouts: [{ ...workout, items: [zeroSets[0], workout.items[1]] }] };
+  const { muscles } = editorTotals(mixed, findExercise);
+  expect(muscles.length).toBeGreaterThan(0);
+  for (const { sets } of muscles) {
+    expect(sets).toBeGreaterThan(0);
+    expect(Number.isFinite(sets / muscles[0].sets)).toBe(true);
+  }
+});
+
 it('can make one occurrence of an older optional workout required', () => {
   let plan = updateGymWorkout(legs(), gym.workoutId, { optional: true });
   plan = addSessionToDay(addSessionToDay(plan, 0, gym), 2, gym);
@@ -101,10 +118,19 @@ it('parses signed decimal targets and rejects partial numbers and invalid day li
   for (const day of [undefined, '', '7', '01', '-1']) expect(editorDay(day)).toBe(-1);
 });
 
-it('keeps the draft value on invalid input and clears only optional fields', () => {
-  const range = { min: 1, max: 10 };
-  for (const text of ['', '-', '0', '11', '2.5']) expect(editorNumberChange(text, range)).toBeUndefined();
-  expect(editorNumberChange('10', range)).toEqual({ value: 10 });
-  expect(editorNumberChange('', { ...range, optional: true })).toEqual({ value: undefined });
-  expect(editorNumberChange('-0,5', { min: -10, max: 10, decimal: true })).toEqual({ value: -0.5 });
+it('restores the value at focus when a complete number is invalid after valid prefixes', () => {
+  const field = { min: 1, max: 600, initialValue: 45 };
+  expect(['9', '90', '900', '90'].map((text) => editorNumberChange(text, field)))
+    .toEqual([{ value: 9 }, { value: 90 }, { value: 45 }, { value: 90 }]);
+  for (const text of ['0', '2.5', '9'.repeat(310)]) {
+    expect(editorNumberChange(text, field)).toEqual({ value: 45 });
+  }
+  expect(editorNumberChange('900', { ...field, optional: true, initialValue: undefined })).toEqual({ value: undefined });
+});
+
+it('ignores partial numbers and clears only optional fields', () => {
+  const field = { min: 1, max: 10, initialValue: 3 };
+  for (const text of ['', '-', '4.']) expect(editorNumberChange(text, field)).toBeUndefined();
+  expect(editorNumberChange('', { ...field, optional: true })).toEqual({ value: undefined });
+  expect(editorNumberChange('-0,5', { ...field, min: -10, decimal: true })).toEqual({ value: -0.5 });
 });

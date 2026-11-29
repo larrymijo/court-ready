@@ -4,11 +4,12 @@ import { examplePlan, EXAMPLE_PLAN_IDS } from '@/data/plan-templates';
 import { findExercise } from '@/lib/exerciseCatalog';
 import {
   addExercisesToWorkout, addSessionToDay, copyDay, copyPlan, createGymWorkout, createSportSession, moveSession,
-  moveWorkoutItem, newPlan, newPlanId, newSportSessionId, newWorkoutId, planFeedback, removeGymWorkout,
+  moveWorkoutItem, newPlan, newPlanId, newSportSessionId, newWorkoutId, planFeedback, pruneUnscheduledSports, removeGymWorkout,
   removeSessionFromDay, removeSportSession, removeWorkoutItem, renamePlan, setDayNote, setLighterWeek,
-  setProgression, setSessionOptional, setSuperset, setTargets, suggestChecklists, updateGymWorkout,
+  setProgression, setSessionOptional, setSuperset, setTargets, shiftWorkoutItem, suggestChecklists, updateGymWorkout,
   updateSportSession, updateWorkoutItem, validatePlan,
 } from '@/lib/planEdit';
+import { sportSessionForToday } from '@/lib/planView';
 import { plannedMuscleSets } from '@/lib/stats';
 import type { ExerciseDef, Plan, SessionRef } from '@/lib/types';
 
@@ -96,13 +97,31 @@ describe('week edits', () => {
     const noted = freeze(setDayNote(required, 0, '  Twice  '));
     const target = freeze(setDayNote(addSessionToDay(noted, 2, gym), 2, 'Old note'));
     const copied = freeze(copyDay(target, 0, 2));
-    expect(copied.week[2]).toEqual({ note: 'Old note', sessions: [{ ref: gym }, { ref: sport, optional: false }, { ref: gym }] });
+    expect(copied.week[2]).toEqual({ note: 'Old note', sessions: [{ ref: gym }, { ref: sport, optional: false }] });
     expect(copied.week[2].sessions[1].ref).not.toBe(copied.week[0].sessions[0].ref);
     expect(copyDay(copied, 2, 2)).toBe(copied);
-    const rest = [0, 0, 0].reduce((p, index) => removeSessionFromDay(freeze(p), 2, index), copied);
+    const rest = [0, 0].reduce((p, index) => removeSessionFromDay(freeze(p), 2, index), copied);
     expect(rest.week[2]).toEqual({ sessions: [], note: 'Old note' });
     expect(setDayNote(freeze(rest), 2, ' ').week[2]).not.toHaveProperty('note');
     expect(blank.week.every((day) => day.sessions.length === 0)).toBe(true);
+  });
+
+  it('skips gym and sport duplicates on the same day while allowing both on other days', () => {
+    let plan = withSessions();
+    plan = addSessionToDay(addSessionToDay(plan, 0, gym, true), 0, sport);
+    const scheduled = freeze(plan);
+    expect(addSessionToDay(scheduled, 0, gym, false)).toBe(scheduled);
+    expect(addSessionToDay(scheduled, 0, sport, true)).toBe(scheduled);
+
+    const nextDay = freeze(addSessionToDay(addSessionToDay(scheduled, 1, sport, true), 1, gym));
+    expect(copyDay(nextDay, 0, 1)).toBe(nextDay);
+    expect(nextDay.week[1].sessions).toEqual([{ ref: sport, optional: true }, { ref: gym }]);
+
+    const sourceWithDuplicates = freeze({
+      ...scheduled,
+      week: [{ sessions: [...scheduled.week[0].sessions, { ref: sport, optional: true }] }, ...scheduled.week.slice(1)],
+    });
+    expect(copyDay(sourceWithDuplicates, 0, 1).week[1].sessions).toEqual(scheduled.week[0].sessions);
   });
 
   it('leaves the input alone for invalid days, indices and reference ids', () => {
@@ -240,6 +259,46 @@ describe('workout items', () => {
   });
 });
 
+describe('shifting workout items', () => {
+  it.each([
+    { key: '1', direction: 1, order: ['2', '1', '3'] },
+    { key: '3', direction: -1, order: ['1', '3', '2'] },
+  ] as const)('swaps adjacent single items when shifting $key by $direction', ({ key, direction, order }) => {
+    const plan = freeze(withItems());
+    const shifted = shiftWorkoutItem(plan, gym.workoutId, key, direction);
+    expect(shifted.workouts[0].items.map((item) => item.key)).toEqual(order);
+  });
+
+  it.each([
+    { key: '2', direction: 1, order: ['1', '3', '2', '4', '5', '6'] },
+    { key: '3', direction: -1, order: ['1', '3', '2', '4', '5', '6'] },
+    { key: '1', direction: 1, order: ['2', '3', '1', '4', '5', '6'] },
+    { key: '2', direction: -1, order: ['2', '3', '1', '4', '5', '6'] },
+    { key: '3', direction: 1, order: ['1', '4', '5', '2', '3', '6'] },
+    { key: '4', direction: -1, order: ['1', '4', '5', '2', '3', '6'] },
+    { key: '5', direction: 1, order: ['1', '2', '3', '6', '4', '5'] },
+    { key: '6', direction: -1, order: ['1', '2', '3', '6', '4', '5'] },
+  ] as const)('preserves supersets when shifting $key by $direction', ({ key, direction, order }) => {
+    let plan = addExercisesToWorkout(withItems(), gym.workoutId, ['benchpress', 'rdl', 'legpress'], findExercise).plan;
+    plan = setSuperset(setSuperset(plan, gym.workoutId, ['2', '3'], true), gym.workoutId, ['4', '5'], true);
+    const groups = { 'superset-2': 'First pair', 'superset-4': 'Second pair' };
+    plan = freeze(updateGymWorkout(plan, gym.workoutId, { groups }));
+    const [workout] = shiftWorkoutItem(plan, gym.workoutId, key, direction).workouts;
+    expect(workout.items).toEqual(order.map((itemKey) => plan.workouts[0].items[Number(itemKey) - 1]));
+    expect(workout.groups).toBe(plan.workouts[0].groups);
+  });
+
+  it('returns the same plan at either end, with no items or when the workout or key is missing', () => {
+    const plan = freeze(setSuperset(withItems(), gym.workoutId, ['1', '2', '3'], true));
+    expect(shiftWorkoutItem(plan, gym.workoutId, '1', -1)).toBe(plan);
+    expect(shiftWorkoutItem(plan, gym.workoutId, '3', 1)).toBe(plan);
+    expect(shiftWorkoutItem(plan, gym.workoutId, 'missing', 1)).toBe(plan);
+    expect(shiftWorkoutItem(plan, 'missing', '1', 1)).toBe(plan);
+    const empty = freeze(withSessions());
+    expect(shiftWorkoutItem(empty, gym.workoutId, '1', -1)).toBe(empty);
+  });
+});
+
 it('uses sport defaults, clears empty overrides and removes only references to the deleted sport', () => {
   const plan = freeze(withSessions());
   expect(plan.sports[0]).toEqual({ id: sport.sessionId, name: 'Running', sport: 'running', minutes: 30 });
@@ -260,6 +319,22 @@ it('uses sport defaults, clears empty overrides and removes only references to t
   expect(removed.week[0].sessions).toEqual([]);
   expect(removed.week[5].sessions).toEqual([{ ref: gym }]);
   expect(removeSportSession(removed, 'missing')).toBe(removed);
+});
+
+it('prunes removed sports from the fallback picker and keeps optional sports and unscheduled gym workouts', () => {
+  const retained = { kind: 'sport', sessionId: 'optional' } satisfies SessionRef;
+  let plan = createSportSession(withItems(), retained.sessionId, 'running');
+  plan = addSessionToDay(addSessionToDay(plan, 0, sport), 6, retained, true);
+  plan = freeze(removeSessionFromDay(plan, 0, 0));
+  const monday = '2026-11-23';
+  expect(sportSessionForToday(plan, 'running', monday)?.id).toBe(sport.sessionId);
+
+  const pruned = pruneUnscheduledSports(plan);
+  expect(pruned.sports).toEqual([plan.sports[1]]);
+  expect(pruned.week).toBe(plan.week);
+  expect(pruned.workouts).toBe(plan.workouts);
+  expect(sportSessionForToday(pruned, 'running', monday)?.id).toBe(retained.sessionId);
+  expect(pruneUnscheduledSports(pruned)).toBe(pruned);
 });
 
 it('sets progression, whole lighter weeks and finite targets, including signed weight change', () => {

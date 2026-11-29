@@ -1,6 +1,6 @@
 import { router, useNavigation } from 'expo-router';
 import { CommonActions } from 'expo-router/react-navigation';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
 
 import { BOTTOM_BAR_SPACE, BottomBar, Button, fieldStyle, ListRow, Screen, Sheet, Txt } from '@/components/ui';
@@ -102,7 +102,7 @@ export function useOpenDraft() {
 
 export function EditorField({ label, value, onChangeText, hint, ...props }: {
   label: string; value: string; onChangeText: (value: string) => void; hint?: string;
-} & Pick<TextInputProps, 'inputMode' | 'placeholder' | 'maxLength'>) {
+} & Pick<TextInputProps, 'inputMode' | 'placeholder' | 'maxLength' | 'onFocus'>) {
   // Keep partial input (like a minus sign or a trailing space) visible while the field has focus.
   const [typed, setTyped] = useState<string | null>(null);
   return (
@@ -121,10 +121,16 @@ export function EditorNumber({ label, value, onChange, min = 0, max, optional, d
   label: string; value?: number; onChange: (value?: number) => void;
   min?: number; max: number; optional?: boolean; decimal?: boolean;
 }) {
+  const editValues = useRef({ initial: value, applied: value });
   return <EditorField label={label} value={value == null ? '' : String(value)} hint={`${min} to ${max}`}
+    onFocus={() => { editValues.current = { initial: value, applied: value }; }}
     onChangeText={(text) => {
-      const change = editorNumberChange(text, { min, max, optional, decimal });
-      if (change) onChange(change.value);
+      const edit = editValues.current;
+      const change = editorNumberChange(text, { min, max, optional, decimal, initialValue: edit.initial });
+      if (change && !Object.is(change.value, edit.applied)) {
+        edit.applied = change.value;
+        onChange(change.value);
+      }
     }}
     inputMode={min < 0 ? 'text' : decimal ? 'decimal' : 'numeric'} />;
 }

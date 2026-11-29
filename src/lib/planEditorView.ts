@@ -56,6 +56,7 @@ export function editorTotals(plan: Plan, find: FindExercise, week = editorWeek(p
     .reduce((sum, session) => sum + (session.optional ? session.minutes : 0), 0);
   const minutes = minutesPerDay.reduce((sum, time) => sum + time, 0) - optionalMinutes;
   const muscles = Object.entries(muscleSets)
+    .filter(([, sets]) => Number.isFinite(sets) && sets > 0)
     .sort(([, a], [, b]) => b - a)
     .map(([key, sets]) => ({ label: key[0].toUpperCase() + key.slice(1), sets }));
   return {
@@ -130,17 +131,21 @@ export function pruneEmptyWorkouts(draft: Plan): Plan {
   return workouts.length === draft.workouts.length ? draft : { ...draft, workouts };
 }
 
+const COMPLETE_NUMBER = /^-?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/;
+
 export function fieldNumber(text: string): number | undefined {
-  const normalized = text.trim().replace(',', '.');
-  if (!/^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(normalized)) return undefined;
-  const number = Number(normalized);
+  const trimmed = text.trim();
+  if (!COMPLETE_NUMBER.test(trimmed)) return undefined;
+  const number = Number(trimmed.replace(',', '.'));
   return Number.isFinite(number) ? number : undefined;
 }
 
-export function editorNumberChange(text: string, { min, max, optional, decimal }: {
-  min: number; max: number; optional?: boolean; decimal?: boolean;
+export function editorNumberChange(text: string, { min, max, optional, decimal, initialValue }: {
+  min: number; max: number; optional?: boolean; decimal?: boolean; initialValue: number | undefined;
 }): { value: number | undefined } | undefined {
-  if (optional && !text.trim()) return { value: undefined };
-  const value = fieldNumber(text);
+  const trimmed = text.trim();
+  if (optional && !trimmed) return { value: undefined };
+  const value = fieldNumber(trimmed);
   if (value !== undefined && value >= min && value <= max && (decimal || Number.isInteger(value))) return { value };
+  if (COMPLETE_NUMBER.test(trimmed)) return { value: initialValue };
 }

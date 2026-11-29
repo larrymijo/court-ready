@@ -15,7 +15,10 @@ export default function AddSessionScreen() {
   const { draft, edit } = useDraft();
   const committed = useRef(false);
   if (!draft) return <EditorMissing />;
-  if (!draft.week[day]) return <EditorMissing title="Choose a day from the week." />;
+  const draftDay = draft.week[day];
+  if (!draftDay) return <EditorMissing title="Choose a day from the week." />;
+
+  const scheduled = new Set(draftDay.sessions.flatMap(({ ref }) => ref.kind === 'gym' ? [ref.workoutId] : []));
 
   const addWorkout = (workoutId: string) => {
     if (committed.current) return;
@@ -46,10 +49,14 @@ export default function AddSessionScreen() {
       <EditorHeading label={DAY_LONG[day]} title="Add session" />
       <SectionTitle title="Gym workout" />
       <Card variant="list">
-        {draft.workouts.map((workout) => (
-          <ListRow key={workout.id} title={workout.name || 'Untitled session'} subtitle={workout.focus}
-            leading={<SessionMark kind="gym" />} onPress={() => addWorkout(workout.id)} chevron divider />
-        ))}
+        {draft.workouts.map((workout) => {
+          const alreadyOnDay = scheduled.has(workout.id);
+          return (
+            <ListRow key={workout.id} title={workout.name || 'Untitled session'}
+              subtitle={alreadyOnDay ? 'Already on this day' : workout.focus} leading={<SessionMark kind="gym" />}
+              onPress={alreadyOnDay ? undefined : () => addWorkout(workout.id)} chevron={!alreadyOnDay} divider />
+          );
+        })}
         <ListRow title="New gym workout" subtitle="Choose exercises from the Library" leading={<RowBadge icon="add" />}
           onPress={newGym} chevron />
       </Card>

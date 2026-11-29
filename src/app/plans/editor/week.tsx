@@ -5,6 +5,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import { EditorHeading, EditorMissing, EditorPage, EditorWeekDay, SessionMark } from '@/components/plan/Editor';
 import { Button, Card, ProgressBar, Row, SectionTitle, Txt } from '@/components/ui';
+import { pruneUnscheduledSports } from '@/lib/planEdit';
 import { editorSaveProblem, editorTotals, editorWeek, pruneEmptyWorkouts, resolveDraftChecklists } from '@/lib/planEditorView';
 import { useExerciseLookup } from '@/store/useExerciseLookup';
 import { useStore } from '@/store/useStore';
@@ -28,7 +29,7 @@ export default function EditWeekScreen() {
       setShowProblem(true);
       return;
     }
-    const prepared = resolveDraftChecklists(pruneEmptyWorkouts(planDraft), lookup.find);
+    const prepared = resolveDraftChecklists(pruneUnscheduledSports(pruneEmptyWorkouts(planDraft)), lookup.find);
     if (prepared !== planDraft) setPlanDraft(prepared);
     if (savePlanDraft()) router.replace({ pathname: '/plans/editor/saved', params: { id: draft.id } });
   };

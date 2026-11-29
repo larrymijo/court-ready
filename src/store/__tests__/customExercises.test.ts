@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { filterExercises, recentExercises } from '@/lib/browseExercises';
 import { findExercise, getExercise, type CustomExerciseInput } from '@/lib/exerciseCatalog';
+import { setSuperset } from '@/lib/planEdit';
 import { exerciseBests, muscleSets } from '@/lib/stats';
 import { useStore } from '@/store/useStore';
 import exportV4 from './fixtures/export-v4.json';
@@ -64,6 +65,30 @@ it('keeps a logged custom exercise and its records through archive, reload and b
   expect(lookup(id)).toMatchObject({ name: sample.name, archived: true });
   expect(exerciseBests(id, state().workouts, undefined, lookup(id)).reps?.value).toBe(12);
   expect(muscleSets(state().workouts, lookup)).toMatchObject({ back: 1, biceps: 0.5 });
+});
+
+it('clears a former superset partner and group in the saved plan and draft when archiving an exercise', () => {
+  const customId = create();
+  const { id: planId, workouts: [workout] } = state().plans[0];
+  state().beginPlanDraft(planId);
+  expect(state().addDraftExercises(workout.id, ['pullup', customId])).toBe(2);
+  const draft = state().planDraft!;
+  const [partner, archived] = draft.workouts[0].items.slice(-2);
+  const grouped = setSuperset(draft, workout.id, [partner.key, archived.key], true);
+  const group = grouped.workouts[0].items.find((item) => item.key === partner.key)!.group!;
+  expect(grouped.workouts[0].groups).toHaveProperty(group);
+  state().setPlanDraft(grouped);
+  expect(state().savePlanDraft()).toBe(true);
+  state().beginPlanDraft(planId);
+
+  expect(state().removeCustomExercise(customId)).toBe(true);
+
+  for (const plan of [state().plans[0], state().planDraft!]) {
+    const { items, groups } = plan.workouts[0];
+    expect(items.find((item) => item.key === partner.key)).toEqual(partner);
+    expect(items.some((item) => item.key === archived.key)).toBe(false);
+    expect(groups).toEqual(workout.groups);
+  }
 });
 
 it('adds multiple exercises in order, swaps to a custom lift and lists recently logged exercises once', () => {

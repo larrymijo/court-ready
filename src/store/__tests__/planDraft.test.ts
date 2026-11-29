@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { examplePlan } from '@/data/plan-templates';
 import { STORE_KEY } from '@/lib/channel';
-import { newPlan, removeGymWorkout, removeSportSession, renamePlan, updateGymWorkout } from '@/lib/planEdit';
+import { newPlan, removeGymWorkout, removeSportSession, removeWorkoutItem, renamePlan, updateGymWorkout } from '@/lib/planEdit';
 import type { Plan, Workout } from '@/lib/types';
 import { DATA_VERSION } from '@/store/migrations';
 import { keepSafetyCopy } from '@/store/safetyCopy';
@@ -182,6 +182,43 @@ it('adds exercises only to the draft and removes an archived custom exercise fro
   expect(draft().workouts[0].items).toEqual(plan.workouts[0].items);
   expect(state().addDraftExercises(workoutId, [id])).toBe(0);
   expect(state().customExercises[0]).toMatchObject({ id, archived: true });
+});
+
+it('adds exercises to the saved plan and matching draft together so they survive a draft save', () => {
+  const plan = state().plans[0];
+  const { id: workoutId, items } = plan.workouts[0];
+  state().beginPlanDraft(plan.id);
+  state().setPlanDraft(removeWorkoutItem(draft(), workoutId, items[0].key));
+  state().addDraftExercises(workoutId, ['pullup']);
+
+  const listener = jest.fn();
+  const unsubscribe = useStore.subscribe(listener);
+  const added = state().addPlanExercises(plan.id, workoutId, [items[0].exerciseId, 'pushup', 'pullup']);
+  unsubscribe();
+
+  expect(added).toBe(2);
+  expect(listener).toHaveBeenCalledTimes(1);
+  expect(state().plans[0].workouts[0].items.slice(-2).map((item) => item.exerciseId)).toEqual(['pushup', 'pullup']);
+  const expected = [...items.slice(1).map((item) => item.exerciseId), 'pullup', 'pushup'];
+  expect(draft().workouts[0].items.map((item) => item.exerciseId)).toEqual(expected);
+  expect(state().savePlanDraft()).toBe(true);
+  expect(state().plans[0].workouts[0].items.map((item) => item.exerciseId)).toEqual(expected);
+});
+
+it('leaves a draft copy and a matching draft without the workout untouched by saved additions', () => {
+  const plan = state().plans[0];
+  const workoutId = plan.workouts[0].id;
+  state().beginPlanDraft(plan.id, true);
+  const copy = draft();
+  expect(state().addPlanExercises(plan.id, workoutId, ['pushup'])).toBe(1);
+  expect(draft()).toBe(copy);
+
+  state().discardPlanDraft();
+  state().beginPlanDraft(plan.id);
+  state().setPlanDraft(removeGymWorkout(draft(), workoutId));
+  const withoutWorkout = draft();
+  expect(state().addPlanExercises(plan.id, workoutId, ['pullup'])).toBe(1);
+  expect(draft()).toBe(withoutWorkout);
 });
 
 it('keeps finished gym and sport records deep-equal through rename, save, reset and removal', () => {
