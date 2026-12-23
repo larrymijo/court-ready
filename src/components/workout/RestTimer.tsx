@@ -6,6 +6,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { Button, IconButton, ProgressBar, Txt } from '@/components/ui';
 import { formatClock } from '@/lib/format';
 import { restDoneFeedback } from '@/lib/platform';
+import { pressOnce } from '@/lib/pressOnce';
 import { restClock, restJustEnded } from '@/lib/rest';
 import { armSound, playRestDone } from '@/lib/sound';
 import { useNow } from '@/lib/useNow';
@@ -168,7 +169,7 @@ export function RestFullScreen({
       </View>
 
       <View style={{ paddingTop: 10, paddingHorizontal: S.gutter, paddingBottom: Math.max(insets.bottom, S.lg) }}>
-        <Button title={over ? 'Start the next set' : 'Skip rest'} onPress={clearRest} />
+        <Button title={over ? 'Start the next set' : 'Skip rest'} onPress={() => pressOnce(clearRest)} />
       </View>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: C.text, opacity: flash }]} />
     </View>

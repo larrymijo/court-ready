@@ -14,6 +14,7 @@ import { useExercisePlan } from '@/components/workout/useExercisePlan';
 import { checklist } from '@/data/checklists';
 import { formatElapsed, formatSet, plural, setLabels } from '@/lib/format';
 import { confirm, successFeedback, tapFeedback } from '@/lib/platform';
+import { pressOnce } from '@/lib/pressOnce';
 import { goalNote } from '@/lib/progression';
 import { restClock } from '@/lib/rest';
 import { armSound } from '@/lib/sound';
@@ -284,7 +285,7 @@ export default function WorkoutScreen() {
 
       {resting && !full ? <RestBar onExpand={() => setRestView({ startedAt: rest?.startedAt, full: true })} /> : null}
       <SessionBar>
-        <Button {...main} />
+        <Button {...main} onPress={() => pressOnce(main.onPress)} />
       </SessionBar>
 
       {full ? (
