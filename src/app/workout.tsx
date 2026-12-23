@@ -163,7 +163,7 @@ export default function WorkoutScreen() {
 
   const onLog = () => {
     if (!we || !plan || !current || !planned || missing) return;
-    armSound();
+    if (settings.restTimer && settings.restSound) armSound();
     tapFeedback();
     const seconds = completeSet(we.id, current.id, planned);
     const after = useStore.getState().active?.exercises ?? [];

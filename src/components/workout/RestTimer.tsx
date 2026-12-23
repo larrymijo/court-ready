@@ -7,7 +7,7 @@ import { Button, IconButton, ProgressBar, Txt } from '@/components/ui';
 import { formatClock } from '@/lib/format';
 import { restDoneFeedback } from '@/lib/platform';
 import { restClock, restJustEnded } from '@/lib/rest';
-import { playRestDone } from '@/lib/sound';
+import { armSound, playRestDone } from '@/lib/sound';
 import { useNow } from '@/lib/useNow';
 import { useStore } from '@/store/useStore';
 import { C, R, S, SIZE, T } from '@/theme';
@@ -106,7 +106,11 @@ export function RestFullScreen({
               plain
               icon={settings.restSound ? 'notifications-outline' : 'notifications-off-outline'}
               label={settings.restSound ? 'Sound is on. Turn it off.' : 'Sound is off. Turn it on.'}
-              onPress={() => updateSettings({ restSound: !settings.restSound })}
+              onPress={() => {
+                // The set that started this rest may have been logged with the sound off.
+                if (!settings.restSound) armSound();
+                updateSettings({ restSound: !settings.restSound });
+              }}
             />
           ) : null}
         </View>
