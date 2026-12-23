@@ -433,7 +433,7 @@ You get: logging a whole session with one thumb, a rest timer you can read from 
 - Tapping a done set reopens it for editing. Add set, remove set and warm-up toggle sit in the row menu.
 - Supersets advance by themselves: after 5a the screen moves to 5b with the right rest.
 - Tapping the set counter opens an overview of all exercises to jump around. The workout's warm-up checklist becomes its first page, and its cool-down the last.
-- Pain rating, notes, swap and "How to do it" stay, in the exercise menu. Pain 4+ keeps its stop banner. "Add exercise" uses the Library picker.
+- Pain rating, notes, swap and "How to do it" stay, in the exercise menu. Sets logged before a swap stay with the exercise they were done on, with its pain and note. Pain 4+ keeps its stop banner. "Add exercise" uses the Library picker.
 
 **Rest timer** (`RestTimerBar.tsx` becomes `RestTimer.tsx`)
 - Opens full screen after a logged set: ring, large time, minus and plus 15 s, skip, and the next set with its target. Swipe down to shrink it to a bar.

@@ -89,7 +89,8 @@ the web app or the APK.
 - Warm-up sets worked out from your working weight and what you already trained that day, added with one tap, plus the
   8-minute warm-up checklist.
 - A pain rating (0–10) for each exercise. At 4 or more it tells you to stop and offers shoulder- or elbow-friendly swaps.
-- Swap or add exercises, add notes, keep the screen on. A workout in progress survives closing the app.
+- Swap or add exercises, add notes, keep the screen on. Sets logged before a swap stay with the exercise they were done
+  on. A workout in progress survives closing the app.
 
 **Learn and track**
 

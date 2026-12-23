@@ -116,6 +116,10 @@ interface State {
   createCustomExercise: (input: CustomExerciseInput) => { ok: true; id: string } | { ok: false; error: string };
   removeCustomExercise: (id: string) => boolean;
   removeExercise: (workoutExerciseId: string) => void;
+  /**
+   * Puts another exercise in its place. Sets already logged stay with the exercise they were done on,
+   * with its pain and note; the sets that are left move to the new one, right after it.
+   */
   swapExercise: (workoutExerciseId: string, exerciseId: string) => void;
   setPain: (workoutExerciseId: string, pain: number | null) => void;
   setNote: (workoutExerciseId: string, note: string) => void;
@@ -502,25 +506,40 @@ export const useStore = create<State>()(
       },
 
       swapExercise: (workoutExerciseId, exerciseId) => {
-        const { active, plans, workouts, customExercises } = get();
+        const { active, rest, plans, workouts, customExercises } = get();
         const ex = findExercise(exerciseId, customExercises);
-        const target = active?.exercises.find((e) => e.id === workoutExerciseId)?.target;
-        if (!active || !isLoggableExercise(ex)) return;
+        const from = active?.exercises.find((e) => e.id === workoutExerciseId);
+        if (!active || !from || !isLoggableExercise(ex)) return;
         const last = lastPerformance(exerciseId, workouts);
-        const weight = target
-          ? exerciseTargets(ex, target, recentSessions(exerciseId, workouts), {
+        const weight = from.target
+          ? exerciseTargets(ex, from.target, recentSessions(exerciseId, workouts), {
               now: active.startedAt,
               phase: active.phase,
               progression: plans.find((p) => p.id === active.planId)?.progression,
             }).weight
           : ex.tracking === 'weight_reps' ? (last?.sets[0]?.weight ?? null) : null;
+        // Warm-up sets not done yet were worked out for the other exercise.
+        const open = from.sets.filter((s) => !s.done && s.type === 'normal').map((s) => ({ ...s, weight, reps: null, rir: null }));
+        const sets = open.length ? open : [newSet(weight)];
+        const done = from.sets.filter((s) => s.done);
+        if (done.length === 0) {
+          set({ active: mapExercise(active, from.id, (e) => ({ ...e, exerciseId, pain: null, sets })) });
+          return;
+        }
+        // What was logged stays with the exercise it was done on, as an entry of its own. The rest of
+        // the sets keep the old id, so the screen that shows this exercise goes on with the new one.
+        const logged: WorkoutExercise = { ...from, id: uid(), sets: done };
+        const swapped: WorkoutExercise = {
+          ...from,
+          exerciseId,
+          pain: null,
+          note: '',
+          sets,
+          ...(from.target ? { target: { ...from.target, sets: sets.length } } : {}),
+        };
         set({
-          active: mapExercise(get().active, workoutExerciseId, (e) => ({
-            ...e,
-            exerciseId,
-            pain: null,
-            sets: e.sets.map((s) => (s.done ? s : { ...s, weight, reps: null, rir: null })),
-          })),
+          active: { ...active, exercises: active.exercises.flatMap((e) => (e.id === from.id ? [logged, swapped] : [e])) },
+          rest: rest?.workoutExerciseId === from.id ? { ...rest, workoutExerciseId: logged.id } : rest,
         });
       },
 
