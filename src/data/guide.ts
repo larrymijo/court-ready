@@ -424,7 +424,7 @@ export const ARTICLES: Article[] = [
       { t: 'h', text: 'Ramp-up sets' },
       {
         t: 'p',
-        text: 'Before the first exercise of the day, work up to your working weight. These sets shouldn’t tire you. Rest about 60 s between them. The app calculates them from your working weight.',
+        text: 'Before the first exercise of the day, work up to your working weight. These sets shouldn’t tire you. Rest about 60 s between them. The app calculates them from your working weight. Later in the session, the first big lift for a muscle you haven’t trained yet gets two lighter sets: about 60% × 6 and 80% × 3.',
       },
       {
         t: 'table',
@@ -551,7 +551,7 @@ export const ARTICLES: Article[] = [
       },
       {
         t: 'p',
-        text: 'The rest timer starts by itself when you tick a set. Start the next set when your breathing has settled and you feel ready to give a full effort. Longer rests on big lifts build more muscle than rushing.',
+        text: 'The rest timer starts by itself when you log a set. Start the next set when your breathing has settled and you feel ready to give a full effort. Longer rests on big lifts build more muscle than rushing.',
       },
       { t: 'h', text: 'Sleep: your #1 recovery tool' },
       {

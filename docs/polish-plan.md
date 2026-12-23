@@ -2,7 +2,7 @@
 
 This is the Court-Ready polish plan (first written 9 Nov 2026), revised on 11 Nov 2026 for a broader direction: the app becomes **Hybrid**, one place for sport and gym training in the same weekly plan. The file keeps its name so existing links still work.
 
-**Status on 19 Nov 2026.** Phases 0 to 4 are live in Hybrid. The owner tested sports sessions on beta before the 19 Nov release to the main app. Phase 5 is in development on local beta.
+**Status on 23 Dec 2026.** Phases 0 to 5 are live in Hybrid (phase 5 since 20 Nov). Phase 6 is on beta since 29 Nov and waits for the owner's trial on the phone. Phase 7 is built on a branch on top of phase 6 and is not on beta yet.
 
 Design reference: [Court-Ready Monochrome canvas](https://claude.ai/artifact/2C6G8CAQJLNT8wrDwTv3LU) with eight screens. The new screens (plan list, week view, week editor, sport session) are drawn there at the start of their phase and agreed before they are built.
 
@@ -381,7 +381,7 @@ Done when:
 
 Data checks: gym workouts from before are unchanged; sport sessions are in backups and import back; a test proves volume, sets and records are the same with and without sport sessions in history; backups from every earlier data version import.
 
-### Phase 5. Exercise library (was phase 2)
+### Phase 5. Exercise library (was phase 2, live since 20 Nov)
 
 You get: 117 lifts and about 30 warm-up drills and stretches you can search and filter, a photo loop and how-to on almost all of them, and your own exercises.
 
@@ -401,7 +401,7 @@ Done when: everything is searchable with no signal, every lift, drill and stretc
 
 Data checks: every exercise id in your history still resolves to the same exercise; a backup from before this phase imports.
 
-### Phase 6. Custom and hybrid plans (was the editor part of phase 3)
+### Phase 6. Custom and hybrid plans (was the editor part of phase 3, on beta since 29 Nov)
 
 You get: create, name, edit, copy, save and delete your own plans, with weeks that mix gym workouts and sports.
 
@@ -422,7 +422,7 @@ Done when: you can build a hybrid plan from nothing in the app (for example Mon 
 
 Data checks: editing or deleting a plan or workout never changes finished sessions; a session whose workout or plan was deleted still opens with its name and numbers; your plans are in backups and import back; a draft never changes the active plan until it is saved.
 
-### Phase 7. Workout flow (was phase 4)
+### Phase 7. Workout flow (was phase 4, built, not on beta yet)
 
 You get: logging a whole session with one thumb, a rest timer you can read from the floor, warm-up sets and targets worked out for you. It works the same for any plan and any exercise, including your own.
 

@@ -25,7 +25,7 @@ It runs on iPhone and Android. It's built with Expo (React Native + TypeScript) 
 
 It opens full screen like a normal app and works offline once it has loaded. Workouts are stored in the app on your
 phone. Use **Settings → Export backup** now and then to save a copy to Files, in case you delete the app or clear
-Safari's data. iPhones don't let web apps vibrate, so the rest timer can't buzz. The screen stays on during a workout so
+Safari's data. iPhones don't let web apps vibrate, so the rest timer plays a short sound instead. The screen stays on during a workout so
 you can see the countdown.
 
 > The web app is published by the Pages workflow once CI has passed. GitHub Pages has to be switched on once:
@@ -80,12 +80,14 @@ the web app or the APK.
 
 **Log** (like Hevy)
 
-- A set table with last time's numbers next to each set. Tap the check mark to log; an empty field takes what's shown in
-  grey, so a repeated set is one tap.
-- A rest timer starts when you tick a set, with −15 s / +15 s / Skip, and buzzes when it's over.
-- Suggestions from double progression: "beat it by a rep", or "add weight" once you hit the top of the range on every set.
-  Deload weeks keep your weights.
-- Ramp-up warm-up sets worked out from your working weight, plus the 8-minute warm-up checklist.
+- One exercise per screen, with last time next to today's target. The next set is filled in, so a set that goes as planned
+  is one tap on "Log set". Supersets move on to the partner by themselves.
+- A rest timer opens full screen when you log a set, with −15 s / +15 s / Skip. It plays a sound at the end, then counts
+  up. A changed rest is remembered for that exercise, and the real rest is saved with the set.
+- A target for every set, with the reason: a rep more, more weight at the top of the range, less after two short sessions
+  or two weeks away. Deload weeks keep your weights.
+- Warm-up sets worked out from your working weight and what you already trained that day, added with one tap, plus the
+  8-minute warm-up checklist.
 - A pain rating (0–10) for each exercise. At 4 or more it tells you to stop and offers shoulder- or elbow-friendly swaps.
 - Swap or add exercises, add notes, keep the screen on. A workout in progress survives closing the app.
 
@@ -100,7 +102,7 @@ the web app or the APK.
 - The full guide in 18 short articles: how the plan works, your week, the 12 weeks, RIR, pain rules, shoulder and
   volleyball, elbows, why your chest lags, lifts to skip, warm-ups, technique, how to progress, recovery, food (2,100
   kcal, 165 g protein, 10,000 steps), tracking, when life gets in the way, swaps, and a cheat sheet.
-- Settings: when your program started (move it a week back or forward), the rest timer, vibration, keeping the screen
+- Settings: when your program started (move it a week back or forward), the rest timer, its sound, vibration, keeping the screen
   on, and backup export and import.
 
 ## Your data
@@ -125,7 +127,7 @@ Everything the app shows comes from plain TypeScript files in `src/data/`:
 | `src/data/schedule.ts` | Which day is gym, sport or optional, and the daily food/step targets |
 | `src/data/guide.ts` | The guide articles and warm-ups. `**bold**` and `[[slug-or-exercise-id\|link text]]` work in text |
 
-The rules for the 12 weeks (sets per phase, deloads, game mode) are in `src/lib/program.ts`. Progression suggestions are
+The rules for the 12 weeks (sets per phase, deloads, game mode) are in `src/lib/program.ts`. Targets are
 in `src/lib/progression.ts`.
 
 ## Development
@@ -142,7 +144,7 @@ src/
   app/          Screens (Expo Router: every file is a route)
     (tabs)/     Today, Plan, Progress, Library (exercises and the guide)
     workout.tsx The live workout
-  components/   UI pieces; workout/ holds the set table, rest timer, pain picker
+  components/   UI pieces; workout/ holds the exercise page, rest timer, pain picker
   data/         The program and guide content
   lib/          Program weeks, progression, stats, dates, formatting (with tests)
   store/        App state (Zustand, saved to the device) and data migrations
