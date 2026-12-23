@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { NumInput } from '@/components/NumInput';
 import { Check, Row, Txt } from '@/components/ui';
-import { formatSet } from '@/lib/format';
+import { formatSet, plural } from '@/lib/format';
 import type { SetGoal } from '@/lib/progression';
 import type { ExerciseDef, WorkoutSet } from '@/lib/types';
 import { C, R, S, SIZE, T } from '@/theme';
@@ -38,7 +38,9 @@ export function SetLine({
   onOpen: () => void;
   onMenu: () => void;
 }) {
-  const text = planned.reps == null ? '–' : formatSet(ex, planned.weight, planned.reps);
+  // A first time has no weight yet: "6 reps", not "0 kg × 6".
+  const noWeight = planned.weight == null && ex.tracking === 'weight_reps' && ex.equipment !== 'bodyweight';
+  const text = planned.reps == null ? '–' : noWeight ? plural(planned.reps, 'rep') : formatSet(ex, planned.weight, planned.reps);
   const name = label === 'W' ? 'Warm-up set' : `Set ${label}`;
   return (
     <View style={styles.line}>
