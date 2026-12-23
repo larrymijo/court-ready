@@ -60,6 +60,32 @@ describe('the rest between sets', () => {
     expect(state().completeSet(other.id, other.sets[0].id, { weight: 20, reps: 8 })).toBe(other.restSec);
   });
 
+  it('gives more time from now when a rest that is over is made longer', () => {
+    const planned = log(0);
+    now += (planned + 40) * 1000;
+    state().adjustRest(15);
+    expect(restClock(state().rest, now)).toMatchObject({ left: 15, over: 0 });
+    // The 40 seconds of waiting are not part of the length to remember.
+    expect(state().settings.restByExercise).toEqual({ [first().exerciseId]: planned + 15 });
+  });
+
+  it('keeps counting, without a second signal, when a rest that is over is made shorter', () => {
+    const planned = log(0);
+    now += (planned + 40) * 1000;
+    state().adjustRest(-15);
+    expect(restClock(state().rest, now)).toMatchObject({ left: 0, over: 55 });
+    expect(restJustEnded(state().rest, now)).toBe(false);
+    expect(state().rest!.duration).toBe(planned - 15);
+  });
+
+  it('ends a running rest now when it is made shorter than the time already taken', () => {
+    const planned = log(0);
+    now += (planned - 10) * 1000;
+    state().adjustRest(-15);
+    expect(restClock(state().rest, now)).toMatchObject({ left: 0, over: 0 });
+    expect(restJustEnded(state().rest, now)).toBe(true);
+  });
+
   it('leaves the running rest and the saved time alone when a done set is changed', () => {
     log(0);
     const doneAt = first().sets[0].doneAt;

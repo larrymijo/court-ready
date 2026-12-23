@@ -174,7 +174,7 @@ interface State {
   logPastSport: (entry: PastSportEntry) => string | null;
 
   startRest: (seconds: number, label: string, set?: { exerciseId: string; workoutExerciseId: string; setId: string }) => void;
-  /** Longer or shorter rest. The new length is remembered for the exercise. */
+  /** Longer or shorter rest, also after it is over. The new length is remembered for the exercise. */
   adjustRest: (deltaSec: number) => void;
   /** Ends the rest and saves how long it was with the set it followed. */
   clearRest: () => void;
@@ -757,8 +757,11 @@ export const useStore = create<State>()(
       adjustRest: (deltaSec) => {
         const { rest, settings } = get();
         if (!rest) return;
-        const endsAt = Math.max(Date.now(), rest.endsAt + deltaSec * 1000);
+        const now = Date.now();
         const duration = Math.max(1, rest.duration + deltaSec);
+        const change = (duration - rest.duration) * 1000;
+        // Once the rest is over, longer means that much more from now, and shorter leaves the overtime running.
+        const endsAt = rest.endsAt > now ? Math.max(now, rest.endsAt + change) : change > 0 ? now + change : rest.endsAt + change;
         set({
           rest: { ...rest, endsAt, duration },
           ...(rest.exerciseId
