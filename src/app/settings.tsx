@@ -60,6 +60,7 @@ export default function SettingsScreen() {
     customCount > 0 ? plural(customCount, 'custom exercise') : '',
   ].filter(Boolean);
   const backup = backupStatus(workouts, settings.lastExportAt, now);
+  const changedRests = Object.keys(settings.restByExercise).length;
   const showSafetyCopy = safetyCopy != null && now - Date.parse(safetyCopy.savedAt) < SAFETY_COPY_DAYS * DAY_MS;
 
   useEffect(() => {
@@ -133,11 +134,29 @@ export default function SettingsScreen() {
       <Card>
         <ToggleRow
           title="Rest timer"
-          subtitle="Starts by itself when you tick a set"
+          subtitle="Starts by itself when you log a set"
           value={settings.restTimer}
           onChange={(v) => update({ restTimer: v })}
         />
         <Divider />
+        <ToggleRow
+          title="Full-screen rest timer"
+          subtitle="Off: a small bar above the Log button"
+          value={settings.restFullScreen}
+          onChange={(v) => update({ restFullScreen: v })}
+        />
+        <Divider />
+        {Platform.OS === 'web' ? (
+          <>
+            <ToggleRow
+              title="Sound when rest ends"
+              subtitle="Only while the app is open on screen"
+              value={settings.restSound}
+              onChange={(v) => update({ restSound: v })}
+            />
+            <Divider />
+          </>
+        ) : null}
         <ToggleRow title="Vibrate when rest ends" value={settings.vibrate} onChange={(v) => update({ vibrate: v })} />
         <Divider />
         <ToggleRow
@@ -146,6 +165,13 @@ export default function SettingsScreen() {
           value={settings.keepAwake}
           onChange={(v) => update({ keepAwake: v })}
         />
+        {changedRests > 0 ? (
+          <Button
+            variant="outline"
+            title={`Forget ${plural(changedRests, 'changed rest time')}`}
+            onPress={() => update({ restByExercise: {} })}
+          />
+        ) : null}
       </Card>
 
       <SectionTitle title="Your data" />

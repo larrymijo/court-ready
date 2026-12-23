@@ -4,7 +4,7 @@ import { getExercise } from '@/data/exercises';
 import { COURT_READY_PLAN } from '@/data/plan-templates/court-ready';
 import { formatSet } from '@/lib/format';
 import { planDescription, planListLine, planWeekView, sessionsPerWeekText, weekSessionLine } from '@/lib/planView';
-import { suggestNext } from '@/lib/progression';
+import { exerciseTargets } from '@/lib/progression';
 import { routineSummary } from '@/lib/routineSummary';
 import type { Plan } from '@/lib/types';
 
@@ -16,7 +16,7 @@ describe('count wording', () => {
     const repsOnly = { tracking: 'reps', equipment: 'bodyweight' } as const;
     expect(formatSet(repsOnly, null, count)).toBe(label);
     expect(formatSet(repsOnly, null, count, true)).toBe(`× ${count}`);
-    expect(suggestNext(getExercise('incline'), { sets: 1, repsMin: count, repsMax: 3, rir: '2' }, null).message)
+    expect(exerciseTargets(getExercise('incline'), { sets: 1, repsMin: count, repsMax: 3, rir: '2' }, [], { now: 0 }).reason)
       .toBe(`First time: pick a weight you can lift for ${label} at RIR 2.`);
   });
 

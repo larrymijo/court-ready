@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSportNow } from '@/components/sport/useSportNow';
 import { sportDef } from '@/data/sports';
 import { formatClock, formatElapsed, plural } from '@/lib/format';
+import { restClock } from '@/lib/rest';
 import { playElapsedMs } from '@/lib/sportClock';
 import type { ActiveSport } from '@/lib/types';
 import { useNow } from '@/lib/useNow';
@@ -19,7 +20,8 @@ export function WorkoutBanner({ bottom }: { bottom: number }) {
   if (!active) return null;
   const done = active.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
   const total = active.exercises.reduce((n, e) => n + e.sets.length, 0);
-  const restLeft = rest ? Math.max(0, (rest.endsAt - now) / 1000) : 0;
+  const clock = restClock(rest, now);
+  const restText = !clock ? '' : clock.left > 0 ? ` · rest ${formatClock(clock.left)}` : ` · rest over by ${formatClock(clock.over)}`;
 
   return (
     <Pressable
@@ -34,7 +36,7 @@ export function WorkoutBanner({ bottom }: { bottom: number }) {
         </Text>
         <Text style={styles.sub} numberOfLines={1}>
           {formatElapsed(now - active.startedAt)} · {done} of {plural(total, 'set')}
-          {restLeft > 0 ? ` · rest ${formatClock(restLeft)}` : ''}
+          {restText}
         </Text>
       </View>
       <Text style={styles.resume}>Resume</Text>

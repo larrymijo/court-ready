@@ -13,7 +13,7 @@
  */
 import { examplePlans } from '@/data/plan-templates';
 
-export const DATA_VERSION = 6;
+export const DATA_VERSION = 7;
 
 /** Data as it comes out of storage or a backup file: nothing about its shape is trusted. */
 export type SavedData = Record<string, unknown>;
@@ -75,6 +75,11 @@ const STEPS: Record<number, (data: SavedData) => SavedData> = {
 
   // Version 6: unfinished plan edits persist on this device. Backups contain saved plans only.
   5: (data) => 'active' in data && data.planDraft === undefined ? { ...data, planDraft: null } : data,
+
+  // Version 7: rest timer settings. Sets may also carry doneAt and restSec; older sets simply don't.
+  6: (data) => isObject(data.settings)
+    ? { ...data, settings: { restSound: true, restFullScreen: true, restByExercise: {}, ...data.settings } }
+    : data,
 };
 
 /** True when the data was saved by a newer version of the app than this one. */

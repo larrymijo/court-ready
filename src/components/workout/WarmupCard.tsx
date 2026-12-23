@@ -10,13 +10,13 @@ import { findExercise } from '@/lib/exerciseCatalog';
 import { useStore } from '@/store/useStore';
 import { C, R, S, SIZE, T } from '@/theme';
 
-/** The warm-up checklist at the top of a workout. Folds away once every step is ticked. */
-export function WarmupCard({ kind }: { kind: 'upper' | 'lower' }) {
+/** The warm-up checklist on a workout's start page. `folded`: starts closed, as it does once every step is ticked. */
+export function WarmupCard({ kind, folded }: { kind: 'upper' | 'lower'; folded?: boolean }) {
   const checked = useStore((s) => s.warmupChecked);
   const toggle = useStore((s) => s.toggleWarmup);
   const w = checklist(kind)!;
   const allDone = checked.length >= w.steps.length;
-  const [open, setOpen] = useState(!allDone);
+  const [open, setOpen] = useState(!allDone && !folded);
 
   return (
     <View style={styles.card}>

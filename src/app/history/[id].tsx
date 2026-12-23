@@ -7,12 +7,13 @@ import { ItemBadge } from '@/components/ItemBadge';
 import { BOTTOM_BAR_SPACE, BottomBar, Button, Card, Divider, Row, Screen, SectionTitle, StatTile, Tag, Txt } from '@/components/ui';
 import { painTone } from '@/components/workout/PainPicker';
 import { useExerciseLookup } from '@/store/useExerciseLookup';
-import { formatDateLong, formatDuration, formatKg, formatSet, formatTime, formatVolume, plural, setLabels } from '@/lib/format';
+import { formatClock, formatDateLong, formatDuration, formatKg, formatSet, formatTime, formatVolume, plural, setLabels } from '@/lib/format';
 import { recordKind } from '@/lib/plans';
 import { confirm } from '@/lib/platform';
+import { exerciseTargets, recentSessions, setsText } from '@/lib/progression';
 import { workoutDurationMs, workoutSetCount, workoutVolume } from '@/lib/stats';
 import type { PR } from '@/lib/types';
-import { workoutPhaseText } from '@/lib/workoutPlan';
+import { planOfWorkout, workoutPhaseText } from '@/lib/workoutPlan';
 import { useStore } from '@/store/useStore';
 import { C, S, T } from '@/theme';
 
@@ -35,6 +36,7 @@ export default function WorkoutDetailScreen() {
   const workout = useStore((s) => s.workouts.find((w) => w.id === id));
   const deleteWorkout = useStore((s) => s.deleteWorkout);
   const plans = useStore((s) => s.plans);
+  const workouts = useStore((s) => s.workouts);
   const lookup = useExerciseLookup();
   if (!workout) {
     return (
@@ -45,6 +47,19 @@ export default function WorkoutDetailScreen() {
   }
 
   if (recordKind(workout) === 'sport') return <SportSessionView workout={workout} />;
+
+  // Right after finishing: what each lift aims for next time, from the sets just logged.
+  const nextTime = isNew
+    ? workout.exercises.flatMap((e) => {
+        const ex = lookup.get(e.exerciseId);
+        if (!e.target || ex.kind !== 'standard') return [];
+        const targets = exerciseTargets(ex, e.target, recentSessions(e.exerciseId, workouts), {
+          now: workout.finishedAt ?? workout.startedAt,
+          progression: planOfWorkout(plans, workout)?.progression,
+        });
+        return [{ id: e.id, name: ex.name, goal: setsText(ex, targets.sets), reason: targets.reason }];
+      })
+    : [];
 
   const phaseTag = workoutPhaseText(plans, workout).tag;
 
@@ -114,6 +129,21 @@ export default function WorkoutDetailScreen() {
           </>
         ) : null}
 
+        {nextTime.length ? (
+          <>
+            <SectionTitle title="Next time" />
+            <Card>
+              {nextTime.map((n) => (
+                <View key={n.id} style={{ gap: 2 }}>
+                  <Txt v="h2">{n.name}</Txt>
+                  <Txt>{n.goal}</Txt>
+                  <Txt v="small">{n.reason}</Txt>
+                </View>
+              ))}
+            </Card>
+          </>
+        ) : null}
+
         <SectionTitle title="Exercises" />
         {workout.exercises.map((e) => {
           const ex = lookup.get(e.exerciseId);
@@ -140,6 +170,7 @@ export default function WorkoutDetailScreen() {
                       <Text style={styles.setBadgeText}>{labels[i]}</Text>
                     </View>
                     <Txt style={{ flex: 1 }}>{formatSet(ex, s.weight, s.reps)}</Txt>
+                    {s.restSec != null ? <Txt v="caption">rest {formatClock(s.restSec)}</Txt> : null}
                     {s.rir != null ? <Txt v="small">RIR {s.rir}</Txt> : null}
                   </Row>
                 ))}

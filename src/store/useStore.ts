@@ -10,7 +10,8 @@ import { defaultRest, findExercise, isLoggableExercise, makeCustomExercise, read
 import { uid } from '@/lib/id';
 import { addExercisesToWorkout, copyPlan, newPlan, newPlanId, removeExerciseFromPlan, validatePlan } from '@/lib/planEdit';
 import { findWorkout } from '@/lib/plans';
-import { lastPerformance } from '@/lib/progression';
+import { exerciseTargets, lastPerformance, recentSessions } from '@/lib/progression';
+import { closeRest, readRestByExercise, rememberRest, type RestState } from '@/lib/rest';
 import { buildSportRecord, insertNewestFirst, minutesBetween, type SportPlanLink } from '@/lib/sportSession';
 import { detectPRs } from '@/lib/stats';
 import type {
@@ -40,12 +41,6 @@ import {
 } from '@/store/planData';
 import { keepSafetyCopy, readSafetyCopy } from '@/store/safetyCopy';
 import { isActiveSportShaped, resolveSportStart, sportPlanLink } from '@/store/sportData';
-
-export interface RestState {
-  endsAt: number;
-  duration: number;
-  label: string;
-}
 
 export interface ExportData {
   app: 'court-ready';
@@ -129,8 +124,14 @@ interface State {
   insertWarmups: (workoutExerciseId: string, sets: { weight: number; reps: number }[]) => void;
   removeSet: (workoutExerciseId: string, setId: string) => void;
   updateSet: (workoutExerciseId: string, setId: string, patch: Partial<WorkoutSet>) => void;
+  /** Changes a set's weight, and that of the sets after it that are not done yet (same set type). */
+  setWeightFrom: (workoutExerciseId: string, setId: string, weight: number | null) => void;
   toggleSetType: (workoutExerciseId: string, setId: string) => void;
-  /** Ticks a set, filling empty fields with the given defaults. Returns rest seconds to start. */
+  /**
+   * Ticks a set, filling empty fields with the given defaults, and closes the rest before it.
+   * Returns the rest seconds to start: the exercise's remembered rest, or the plan's. A set that was
+   * logged before and reopened keeps its time and leaves a running rest alone: 0.
+   */
   completeSet: (
     workoutExerciseId: string,
     setId: string,
@@ -168,8 +169,10 @@ interface State {
   /** Saves a session entered afterwards, in date order. Its id, or null (nothing changes) when it can't be saved. */
   logPastSport: (entry: PastSportEntry) => string | null;
 
-  startRest: (seconds: number, label: string) => void;
+  startRest: (seconds: number, label: string, set?: { exerciseId: string; workoutExerciseId: string; setId: string }) => void;
+  /** Longer or shorter rest. The new length is remembered for the exercise. */
   adjustRest: (deltaSec: number) => void;
+  /** Ends the rest and saves how long it was with the set it followed. */
   clearRest: () => void;
 
   /** Removes a finished gym workout or sport session from history. */
@@ -267,6 +270,9 @@ function defaultSettings(programStart: string = mondayOfISO(todayISO())): Settin
     programStart,
     restTimer: true,
     vibrate: true,
+    restSound: true,
+    restFullScreen: true,
+    restByExercise: {},
     keepAwake: true,
     lastExportAt: null,
   };
@@ -496,11 +502,18 @@ export const useStore = create<State>()(
       },
 
       swapExercise: (workoutExerciseId, exerciseId) => {
-        const { workouts, customExercises } = get();
+        const { active, plans, workouts, customExercises } = get();
         const ex = findExercise(exerciseId, customExercises);
-        if (!isLoggableExercise(ex)) return;
+        const target = active?.exercises.find((e) => e.id === workoutExerciseId)?.target;
+        if (!active || !isLoggableExercise(ex)) return;
         const last = lastPerformance(exerciseId, workouts);
-        const weight = ex.tracking === 'weight_reps' ? (last?.sets[0]?.weight ?? null) : null;
+        const weight = target
+          ? exerciseTargets(ex, target, recentSessions(exerciseId, workouts), {
+              now: active.startedAt,
+              phase: active.phase,
+              progression: plans.find((p) => p.id === active.planId)?.progression,
+            }).weight
+          : ex.tracking === 'weight_reps' ? (last?.sets[0]?.weight ?? null) : null;
         set({
           active: mapExercise(get().active, workoutExerciseId, (e) => ({
             ...e,
@@ -547,6 +560,20 @@ export const useStore = create<State>()(
       updateSet: (workoutExerciseId, setId, patch) =>
         set({ active: mapSet(get().active, workoutExerciseId, setId, (s) => ({ ...s, ...patch })) }),
 
+      setWeightFrom: (workoutExerciseId, setId, weight) =>
+        set({
+          active: mapExercise(get().active, workoutExerciseId, (e) => {
+            const from = e.sets.findIndex((s) => s.id === setId);
+            if (from < 0) return e;
+            return {
+              ...e,
+              sets: e.sets.map((s, i) =>
+                i === from || (i > from && !s.done && s.type === e.sets[from].type) ? { ...s, weight } : s,
+              ),
+            };
+          }),
+        }),
+
       toggleSetType: (workoutExerciseId, setId) =>
         set({
           active: mapSet(get().active, workoutExerciseId, setId, (s) => ({
@@ -556,16 +583,22 @@ export const useStore = create<State>()(
         }),
 
       completeSet: (workoutExerciseId, setId, fill) => {
-        const ex = get().active?.exercises.find((e) => e.id === workoutExerciseId);
+        const { active, rest, settings } = get();
+        const ex = active?.exercises.find((e) => e.id === workoutExerciseId);
+        const again = ex?.sets.find((s) => s.id === setId)?.doneAt !== undefined;
+        const now = Date.now();
         set({
-          active: mapSet(get().active, workoutExerciseId, setId, (s) => ({
+          active: mapSet(again ? active : closeRest(active, rest, now), workoutExerciseId, setId, (s) => ({
             ...s,
             weight: s.weight ?? fill.weight,
             reps: s.reps ?? fill.reps,
             done: true,
+            doneAt: s.doneAt ?? now,
           })),
+          ...(again ? {} : { rest: null }),
         });
-        return ex?.restSec ?? 90;
+        if (again || !ex) return 0;
+        return settings.restByExercise[ex.exerciseId] ?? ex.restSec;
       },
 
       uncompleteSet: (workoutExerciseId, setId) =>
@@ -697,16 +730,25 @@ export const useStore = create<State>()(
         return record.id;
       },
 
-      startRest: (seconds, label) => set({ rest: { endsAt: Date.now() + seconds * 1000, duration: seconds, label } }),
-
-      adjustRest: (deltaSec) => {
-        const { rest } = get();
-        if (!rest) return;
-        const endsAt = Math.max(Date.now(), rest.endsAt + deltaSec * 1000);
-        set({ rest: { ...rest, endsAt, duration: Math.max(1, rest.duration + deltaSec) } });
+      startRest: (seconds, label, link) => {
+        const startedAt = Date.now();
+        set({ rest: { startedAt, endsAt: startedAt + seconds * 1000, duration: seconds, label, ...link } });
       },
 
-      clearRest: () => set({ rest: null }),
+      adjustRest: (deltaSec) => {
+        const { rest, settings } = get();
+        if (!rest) return;
+        const endsAt = Math.max(Date.now(), rest.endsAt + deltaSec * 1000);
+        const duration = Math.max(1, rest.duration + deltaSec);
+        set({
+          rest: { ...rest, endsAt, duration },
+          ...(rest.exerciseId
+            ? { settings: { ...settings, restByExercise: rememberRest(settings.restByExercise, rest.exerciseId, duration) } }
+            : {}),
+        });
+      },
+
+      clearRest: () => set({ active: closeRest(get().active, get().rest, Date.now()), rest: null }),
 
       deleteWorkout: (id) => set({ workouts: get().workouts.filter((w) => w.id !== id) }),
 
@@ -901,6 +943,7 @@ export const useStore = create<State>()(
           const settings: Settings = {
             ...defaultSettings(),
             ...current.settings,
+            restByExercise: readRestByExercise(current.settings?.restByExercise),
             lastExportAt: Number.isFinite(exportedAt) ? exportedAt : null,
           };
           // Broken plan data never refuses a file: it is made usable, and the workouts import.
@@ -933,7 +976,11 @@ export const useStore = create<State>()(
         if (!Array.isArray(saved.workouts) || !Array.isArray(saved.body)) {
           return { ok: false, error: 'The earlier copy can’t be read.' };
         }
-        const settings: Settings = { ...defaultSettings(), ...saved.settings };
+        const settings: Settings = {
+          ...defaultSettings(),
+          ...saved.settings,
+          restByExercise: readRestByExercise(saved.settings?.restByExercise),
+        };
         // The plans as the upgrade made them from that copy: no plan change made since survives.
         const planData = normalizePlanData(saved, settings.programStart, todayISO());
         set({
@@ -980,6 +1027,7 @@ export const useStore = create<State>()(
         const saved = (persisted ?? {}) as Partial<Saved>;
         const isSaved = persisted != null && typeof persisted === 'object';
         const merged = { ...current.settings, ...saved.settings };
+        merged.restByExercise = readRestByExercise(merged.restByExercise);
         const planData = isSaved ? normalizePlanData(saved, merged.programStart, todayISO()) : pickPlanData(current);
         const settings = syncProgramStart(merged, planData.planState);
         const sport = isSaved

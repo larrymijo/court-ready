@@ -8,11 +8,11 @@ import { BOTTOM_BAR_SPACE, BottomBar, Button, Card, ListRow, Row, RowBadge, Scre
 import { useExerciseLookup } from '@/store/useExerciseLookup';
 import { checklist } from '@/data/checklists';
 import { todayISO } from '@/lib/dates';
-import { formatClock, formatKg, plural } from '@/lib/format';
+import { formatClock, plural } from '@/lib/format';
 import { findWorkout, prescribeItem, workoutHardSets } from '@/lib/plans';
 import { planFacts, plannedDaysText } from '@/lib/planView';
 import { PHASES, repsText } from '@/lib/program';
-import { lastPerformance, suggestForPlan } from '@/lib/progression';
+import { exerciseTargets, recentSessions, setsText } from '@/lib/progression';
 import { startPlanWorkoutFlow } from '@/lib/startWorkout';
 import { cooldownOf } from '@/lib/workoutPlan';
 import { workoutPosition } from '@/store/planData';
@@ -28,6 +28,7 @@ export default function WorkoutPage() {
   const workouts = useStore((s) => s.workouts);
   const lookup = useExerciseLookup();
   const [gameMode, setGameMode] = useState(false);
+  const [openedAt] = useState(Date.now);
   const found = plan && workoutId ? findWorkout(plan, workoutId) : undefined;
   if (!plan || !found) return null;
 
@@ -88,11 +89,11 @@ export default function WorkoutPage() {
         {workout.items.map((item, i) => {
           const ex = lookup.get(item.exerciseId);
           const p = prescribeItem(item, ex, workout, { phase: pos.phase, gameMode: gm });
-          const last = lastPerformance(item.exerciseId, workouts);
-          const sug = suggestForPlan(ex, p, last, plan.progression);
+          const recent = recentSessions(item.exerciseId, workouts);
+          const targets = exerciseTargets(ex, p, recent, { now: openedAt, phase: pos.phase, progression: plan.progression });
           const groupHeader =
             item.group && item.group !== workout.items[i - 1]?.group ? workout.groups[item.group] : null;
-          const addWeight = sug.kind === 'increase' && pos.phase !== 'deload';
+          const addWeight = targets.kind === 'increase';
           return (
             <View key={item.key} style={{ gap: S.sm }}>
               {groupHeader ? (
@@ -116,9 +117,8 @@ export default function WorkoutPage() {
                     <Txt v="small">{item.cue}</Txt>
                     {!p.skip ? (
                       <Txt v="caption" color={addWeight ? C.text : undefined}>
-                        {pos.phase === 'deload' && last
-                          ? `Deload: keep ${formatKg(Math.max(...last.sets.map((s) => s.weight ?? 0)))} kg, easy reps.`
-                          : sug.message}
+                        {recent[0] ? `Last time ${setsText(ex, recent[0].sets)}. ` : ''}
+                        {targets.reason}
                       </Txt>
                     ) : null}
                   </View>

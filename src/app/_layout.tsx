@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { IconButton } from '@/components/ui';
+import { RestSignal } from '@/components/workout/RestTimer';
 import { registerServiceWorker } from '@/lib/serviceWorker';
 import { applyWebPolish } from '@/lib/webPolish';
 import { useHydrated } from '@/store/useStore';
@@ -51,6 +52,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: C.bg }}>
       <ThemeProvider value={navTheme}>
         <StatusBar style="light" />
+        <RestSignal />
         <Stack
           screenOptions={{
             headerStyle: { backgroundColor: C.bg },

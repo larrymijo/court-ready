@@ -81,13 +81,13 @@ export function MovementLoop({ name, pair, visible = true }: { name: string; pai
 }
 
 /** The thumbnail's independent button keeps browsing and checking a step separate from watching it. */
-export function MovementPreview({ exercise, pair, showName }: { exercise: ExerciseDef; pair: Pair; showName?: boolean }) {
+export function MovementPreview({ exercise, pair, showName, large }: { exercise: ExerciseDef; pair: Pair; showName?: boolean; large?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Pressable style={styles.preview} accessibilityRole="button" accessibilityLabel={`Preview ${exercise.name} movement`}
         onPress={() => setOpen(true)}>
-        <View style={styles.thumbnail}>
+        <View style={[styles.thumbnail, large && styles.thumbnailLarge]}>
           <Image source={pair.start} style={StyleSheet.absoluteFill} contentFit="contain" accessible={false} accessibilityLabel="" />
           <View style={styles.playMark}><Ionicons name="play" size={11} color={C.text} /></View>
         </View>
@@ -116,6 +116,7 @@ const styles = StyleSheet.create({
   control: { position: 'absolute', bottom: S.sm, right: S.sm, flexDirection: 'row', alignItems: 'center', gap: S.xs, backgroundColor: C.surface, borderRadius: R.pill, paddingVertical: S.xs, paddingHorizontal: S.sm },
   preview: { minHeight: SIZE.touch, minWidth: SIZE.touch, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: S.sm },
   thumbnail: { width: SIZE.touch, height: SIZE.touch, borderRadius: R.small, overflow: 'hidden', backgroundColor: C.control },
+  thumbnailLarge: { width: 80, height: 80, borderRadius: R.button },
   playMark: { position: 'absolute', right: 2, bottom: 2, borderRadius: R.pill, width: 17, height: 17, justifyContent: 'center', alignItems: 'center', backgroundColor: C.surface },
   checklistPreviews: { alignItems: 'flex-start', gap: S.xs, paddingBottom: S.sm },
 });

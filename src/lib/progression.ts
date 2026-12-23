@@ -1,6 +1,6 @@
 import { formatKg, plural } from '@/lib/format';
 import { isWorkingSet } from '@/lib/stats';
-import type { ExerciseDef, SetTarget, Workout } from '@/lib/types';
+import type { ExerciseDef, PhaseId, SetTarget, Workout } from '@/lib/types';
 
 export interface PerformedSet {
   weight: number | null;
@@ -32,93 +32,266 @@ export function lastPerformance(
   return null;
 }
 
-export type SuggestionKind = 'start' | 'increase' | 'repeat' | 'harder';
-
-export interface Suggestion {
-  kind: SuggestionKind;
-  /** Weight to load for working sets, when we know it. */
-  weight: number | null;
-  message: string;
+/** One earlier session of an exercise, with what is needed to judge it. */
+export interface PastSession extends LastPerformance {
+  pain: number | null;
+  phase?: PhaseId;
+  /** The effort that session asked for. */
+  targetRir?: string;
 }
 
-function roundToStep(value: number, step: number): number {
+/** The most recent finished sessions of an exercise, newest first. */
+export function recentSessions(exerciseId: string, workouts: readonly Workout[], limit = 3): PastSession[] {
+  const out: PastSession[] = [];
+  const sorted = workouts.filter((w) => w.finishedAt).sort((a, b) => b.startedAt - a.startedAt);
+  for (const w of sorted) {
+    if (out.length >= limit) break;
+    const entries = w.exercises.filter((e) => e.exerciseId === exerciseId);
+    const sets = entries
+      .flatMap((e) => e.sets.filter(isWorkingSet))
+      .map((s) => ({ weight: s.weight, reps: s.reps, rir: s.rir }));
+    if (sets.length === 0) continue;
+    const pains = entries.map((e) => e.pain).filter((p) => p != null);
+    out.push({
+      workoutId: w.id,
+      date: w.startedAt,
+      sets,
+      pain: pains.length ? Math.max(...pains) : null,
+      phase: w.phase,
+      targetRir: entries.find((e) => e.target)?.target?.rir,
+    });
+  }
+  return out;
+}
+
+/** What one set aims for. Null means the app can't know it yet. */
+export interface SetGoal {
+  weight: number | null;
+  reps: number | null;
+}
+
+/**
+ * start: never done. increase: more weight. decrease: less weight. return: lighter after a break.
+ * harder: bodyweight reps at the top. repeat: the same weight.
+ */
+export type TargetKind = 'start' | 'increase' | 'decrease' | 'return' | 'harder' | 'repeat';
+
+export interface ExerciseTargets {
+  kind: TargetKind;
+  /** The weight for the working sets, when it is known. */
+  weight: number | null;
+  /** One goal per planned set. */
+  sets: SetGoal[];
+  /** Why, in one line. */
+  reason: string;
+}
+
+const DAY_MS = 86_400_000;
+/** A break longer than this starts lighter. */
+const BREAK_DAYS = 14;
+
+export function roundToStep(value: number, step: number): number {
   if (step <= 0) return value;
   return Number((Math.round(value / step) * step).toFixed(2));
 }
 
-/** Double progression from the guide: top of the range on every set → next weight up. */
-export function suggestNext(ex: ExerciseDef, target: SetTarget, last: LastPerformance | null): Suggestion {
-  if (!last || last.sets.length === 0) {
-    if (ex.tracking === 'reps') {
-      return { kind: 'start', weight: null, message: 'First time: count your clean reps and log them.' };
-    }
-    return {
-      kind: 'start',
-      weight: null,
-      message: `First time: pick a weight you can lift for ${plural(target.repsMin, 'rep')} at RIR ${target.rir.split(' ')[0]}.`,
-    };
-  }
+function stepUp(ex: ExerciseDef, weight: number): number {
+  // A custom lift uses the weight step the owner entered, including fractional plates.
+  return ex.id.startsWith('custom_')
+    ? Number((weight + ex.increment).toFixed(2))
+    : roundToStep(weight + ex.increment, ex.increment >= 1 ? 0.5 : 0.25);
+}
 
-  const reps = last.sets.map((s) => s.reps ?? 0);
-  const repsStr = reps.join(' · ');
+/** One step down, or the same weight when there is no lighter one. */
+function stepDown(ex: ExerciseDef, weight: number): number {
+  const next = Number((weight - ex.increment).toFixed(2));
+  return ex.increment > 0 && next > 0 ? next : weight;
+}
 
-  if (ex.tracking === 'reps') {
-    const allTop = reps.every((r) => r >= target.repsMax);
-    if (allTop && !target.repsLabel) {
-      return { kind: 'harder', weight: null, message: `Hit ${target.repsMax} on every set — make it harder.` };
-    }
-    return { kind: 'repeat', weight: null, message: `Last time ${repsStr} — beat it by a rep.` };
-  }
+/** About 10% lighter on the exercise's weight step. Small weights stay when one step is far more than 10%. */
+function lighter(ex: ExerciseDef, weight: number): number {
+  if (ex.increment <= 0) return weight;
+  const rounded = roundToStep(weight * 0.9, ex.increment);
+  if (rounded > 0 && rounded < weight) return rounded;
+  const down = stepDown(ex, weight);
+  return down >= weight * 0.75 ? down : weight;
+}
 
-  const top = Math.max(...last.sets.map((s) => s.weight ?? 0));
-  const allTop = last.sets.every((s) => (s.weight ?? 0) === top && (s.reps ?? 0) >= target.repsMax);
-  const bodyweight = ex.equipment === 'bodyweight';
-  if (allTop && ex.increment > 0) {
-    // A custom lift uses the weight step the owner entered, including fractional plates.
-    const next = ex.id.startsWith('custom_')
-      ? Number((top + ex.increment).toFixed(2))
-      : roundToStep(top + ex.increment, ex.increment >= 1 ? 0.5 : 0.25);
-    return {
-      kind: 'increase',
-      weight: next,
-      message: bodyweight
-        ? `${target.repsMax}+ on every set last time — add weight: +${formatKg(next)} kg on a belt.`
-        : `${target.repsMax}+ on every set last time — go up to ${formatKg(next)} kg.`,
-    };
+/** The most reps in reserve an effort text allows: "1–2" gives 2, "1 · last set 0" gives 1, "Easy" null. */
+export function maxRir(rir: string | undefined): number | null {
+  const numbers = rir?.split('·')[0].match(/\d+/g);
+  return numbers ? Math.max(...numbers.map(Number)) : null;
+}
+
+const topWeight = (s: LastPerformance) => Math.max(...s.sets.map((x) => x.weight ?? 0));
+
+/** A weight as the app writes it for this exercise: "22 kg", "+5 kg", "BW". */
+export function loadText(ex: ExerciseDef, weight: number | null): string {
+  const w = weight ?? 0;
+  if (ex.equipment === 'bodyweight') return w > 0 ? `+${formatKg(w)} kg` : 'BW';
+  return `${formatKg(w)} kg`;
+}
+
+/** Sets as one line: "22 kg × 10 · 10 · 9"; only reps for moves logged without weight. */
+export function setsText(ex: ExerciseDef, sets: readonly SetGoal[]): string {
+  const reps = (list: readonly SetGoal[]) => list.map((s) => s.reps ?? '–').join(' · ');
+  if (ex.tracking === 'reps') return `${reps(sets)} reps`;
+  // Sets at different weights are grouped: "24 kg × 8 · 22 kg × 9 · 8".
+  const groups: SetGoal[][] = [];
+  for (const s of sets) {
+    const g = groups[groups.length - 1];
+    if (g && (g[0].weight ?? 0) === (s.weight ?? 0)) g.push(s);
+    else groups.push([s]);
   }
-  const load = bodyweight ? (top > 0 ? `+${formatKg(top)} kg` : 'BW') : `${formatKg(top)} kg`;
-  return {
-    kind: 'repeat',
-    weight: top > 0 ? top : null,
-    message: `Last time ${load} × ${repsStr} — beat it by a rep.`,
-  };
+  return groups.map((g) => `${loadText(ex, g[0].weight)} × ${reps(g)}`).join(' · ');
 }
 
 /**
- * What to aim for, by how the plan progresses: 'progress' is suggestNext; 'maintain' (a plan that
- * holds its weights, as buildPlanWorkout starts it) says to match last time, never to add weight
- * or reps. The first time is the same either way.
+ * A goal for every set, from the last sessions (docs/polish-plan.md, phase 7).
+ * `recent` comes from recentSessions, newest first.
  */
-export function suggestForPlan(
+export function exerciseTargets(
   ex: ExerciseDef,
   target: SetTarget,
-  last: LastPerformance | null,
-  progression: 'progress' | 'maintain' = 'progress',
-): Suggestion {
-  if (progression !== 'maintain' || !last || last.sets.length === 0) return suggestNext(ex, target, last);
-  const repsStr = last.sets.map((s) => s.reps ?? 0).join(' · ');
-  if (ex.tracking === 'reps') {
-    return { kind: 'repeat', weight: null, message: `Last time ${repsStr} — match it.` };
+  recent: readonly PastSession[],
+  opts: { now: number; phase?: PhaseId; progression?: 'progress' | 'maintain' },
+): ExerciseTargets {
+  const { repsMin, repsMax } = target;
+  const weighted = ex.tracking === 'weight_reps';
+  const goals = (weight: number | null, reps: (i: number) => number): SetGoal[] =>
+    Array.from({ length: target.sets }, (_, i) => ({ weight, reps: reps(i) }));
+
+  const last = recent[0];
+  if (!last || last.sets.length === 0) {
+    return {
+      kind: 'start',
+      weight: null,
+      sets: goals(null, () => repsMin),
+      reason: weighted
+        ? `First time: pick a weight you can lift for ${plural(repsMin, 'rep')} at RIR ${target.rir.split(' ')[0]}.`
+        : 'First time: count your clean reps and log them.',
+    };
   }
-  const top = Math.max(...last.sets.map((s) => s.weight ?? 0));
-  const load = ex.equipment === 'bodyweight' ? (top > 0 ? `+${formatKg(top)} kg` : 'BW') : `${formatKg(top)} kg`;
-  return { kind: 'repeat', weight: top > 0 ? top : null, message: `Last time ${load} × ${repsStr} — match it.` };
+
+  // A set last time didn't have aims for what its last set did.
+  const lastReps = (i: number) => last.sets[Math.min(i, last.sets.length - 1)].reps ?? 0;
+  const top = weighted ? topWeight(last) : 0;
+  const keep = top > 0 ? top : null;
+
+  if (opts.phase === 'deload') {
+    return {
+      kind: 'repeat',
+      weight: keep,
+      sets: goals(keep, (i) => Math.min(lastReps(i), repsMax)),
+      reason: weighted ? 'Lighter week: same weight as last time, stop at RIR 3–4.' : 'Lighter week: easy reps, stop at RIR 3–4.',
+    };
+  }
+  if (opts.progression === 'maintain') {
+    return { kind: 'repeat', weight: keep, sets: goals(keep, lastReps), reason: 'Match last time.' };
+  }
+
+  const pain = last.pain ?? 0;
+  if (pain >= 4) {
+    const weight = keep === null ? null : stepDown(ex, keep);
+    return {
+      kind: weight !== keep ? 'decrease' : 'repeat',
+      weight,
+      sets: goals(weight, () => repsMin),
+      reason: `Pain ${pain}/10 last time: go lighter, use a shorter range, or swap.`,
+    };
+  }
+
+  const days = (opts.now - last.date) / DAY_MS;
+  if (weighted && keep !== null && days > BREAK_DAYS) {
+    const weight = lighter(ex, keep);
+    return {
+      kind: 'return',
+      weight,
+      sets: goals(weight, (i) => Math.max(repsMin, Math.min(lastReps(i), repsMax))),
+      reason: weight < keep
+        ? `${Math.floor(days / 7)} weeks since last time: start a little lighter.`
+        : `${Math.floor(days / 7)} weeks since last time: same weight, take it easy.`,
+    };
+  }
+
+  if (!weighted) {
+    if (!target.repsLabel && last.sets.every((s) => (s.reps ?? 0) >= repsMax)) {
+      return {
+        kind: 'harder',
+        weight: null,
+        sets: goals(null, () => repsMax),
+        reason: pain >= 3 ? 'Pain 3/10 last time: don’t make it harder yet.' : `${repsMax} on every set last time: make it harder.`,
+      };
+    }
+    const cap = target.repsLabel ? Infinity : repsMax;
+    return {
+      kind: 'repeat',
+      weight: null,
+      sets: goals(null, (i) => Math.min(lastReps(i) + 1, cap)),
+      reason: 'One more rep than last time.',
+    };
+  }
+
+  const allTop = last.sets.every((s) => (s.weight ?? 0) === top && (s.reps ?? 0) >= repsMax);
+  // Clearly too easy: at least 3 reps left on every set, and with the effort that was asked for
+  // every set would have reached the top of the range.
+  const asked = maxRir(last.targetRir ?? target.rir);
+  const tooEasy =
+    asked !== null &&
+    last.phase !== 'deload' &&
+    last.sets.every(
+      (s) => (s.weight ?? 0) === top && s.rir !== null && s.rir >= 3 && s.rir > asked && (s.reps ?? 0) + s.rir - asked >= repsMax,
+    );
+  if ((allTop || tooEasy) && ex.increment > 0) {
+    if (pain >= 3) {
+      return { kind: 'repeat', weight: keep, sets: goals(keep, () => repsMax), reason: `Pain ${pain}/10 last time: don’t add weight yet.` };
+    }
+    const weight = stepUp(ex, top);
+    const load = ex.equipment === 'bodyweight' ? `+${formatKg(weight)} kg on a belt` : `${formatKg(weight)} kg`;
+    return {
+      kind: 'increase',
+      weight,
+      sets: goals(weight, () => repsMin),
+      reason: allTop
+        ? `${repsMax}+ on every set last time: go up to ${load}.`
+        : `Last time was easy, 3 or more left on every set: go up to ${load}.`,
+    };
+  }
+
+  // Lighter weeks are easy on purpose, so they say nothing about a weight being too heavy.
+  const hard = recent.filter((s) => s.phase !== 'deload').slice(0, 2);
+  const under = (s: PastSession) => s.sets.filter((x) => (x.reps ?? 0) < repsMin).length * 2 > s.sets.length;
+  if (keep !== null && hard.length === 2 && hard.every(under) && topWeight(hard[1]) <= topWeight(hard[0])) {
+    const weight = stepDown(ex, keep);
+    if (weight < keep) {
+      return {
+        kind: 'decrease',
+        weight,
+        sets: goals(weight, () => repsMin),
+        reason: `Under ${repsMin} reps two sessions running: go down to ${loadText(ex, weight)}.`,
+      };
+    }
+  }
+
+  return {
+    kind: 'repeat',
+    weight: keep,
+    // A set that was lighter than the top set last time aims for the same reps at the top weight.
+    sets: goals(keep, (i) => {
+      const set = last.sets[Math.min(i, last.sets.length - 1)];
+      return Math.min((set.reps ?? 0) + ((set.weight ?? 0) === top ? 1 : 0), repsMax);
+    }),
+    reason: 'One more rep on each set, up to the top of the range.',
+  };
 }
 
-/** Ramp-up sets before the first exercise: ~50% × 10, ~70% × 5, ~85% × 2. */
-export function rampUpSets(workingWeight: number, step: number): { weight: number; reps: number }[] {
-  if (workingWeight <= 0) return [];
-  const s = step > 0 ? step : 1;
-  const mk = (pct: number, reps: number) => ({ weight: Math.max(s, roundToStep(workingWeight * pct, s)), reps });
-  return [mk(0.5, 10), mk(0.7, 5), mk(0.85, 2)];
+/** How one set's goal compares with the same set last time: "One more rep than last time". Empty when there is none. */
+export function goalNote(goal: SetGoal | undefined, last: PerformedSet | undefined): string {
+  if (!goal || !last || goal.reps == null || last.reps == null) return '';
+  const dw = (goal.weight ?? 0) - (last.weight ?? 0);
+  if (dw !== 0) return `${formatKg(Math.abs(dw))} kg ${dw > 0 ? 'more' : 'less'} than last time`;
+  const dr = goal.reps - last.reps;
+  if (dr === 0) return 'Same as last time';
+  if (dr === 1) return 'One more rep than last time';
+  return `${plural(Math.abs(dr), 'rep')} ${dr > 0 ? 'more' : 'fewer'} than last time`;
 }

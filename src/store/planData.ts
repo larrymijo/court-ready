@@ -6,7 +6,7 @@ import { findExercise } from '@/lib/exerciseCatalog';
 import { uid } from '@/lib/id';
 import { findWorkout, planPhaseForWeek, planPosition, prescribeItem } from '@/lib/plans';
 import { planFacts } from '@/lib/planView';
-import { lastPerformance, suggestNext } from '@/lib/progression';
+import { exerciseTargets, recentSessions } from '@/lib/progression';
 import type { ExerciseDef, PhaseId, Plan, PlanState, RoutineId, Workout, WorkoutExercise } from '@/lib/types';
 
 export interface PlanData {
@@ -127,8 +127,6 @@ export function buildPlanWorkout(
   if (!workout) return null;
   const pos = workoutPosition(plan, state, opts.today, opts.isActive ?? true);
   const gameMode = !!opts.gameMode && !!workout.gameMode;
-  // Deloads keep the same weights, and so does a plan that aims to match last time.
-  const keepWeights = pos.phase === 'deload' || plan.progression === 'maintain';
 
   const exercises: WorkoutExercise[] = [];
   for (const item of workout.items) {
@@ -137,13 +135,12 @@ export function buildPlanWorkout(
     if (!ex || ex.archived) continue;
     const p = prescribeItem(item, ex, workout, { phase: pos.phase, gameMode });
     if (p.skip) continue;
-    const last = lastPerformance(item.exerciseId, opts.history);
-    let weight: number | null = null;
-    if (ex.tracking === 'weight_reps') {
-      const lastTop = last ? Math.max(...last.sets.map((s) => s.weight ?? 0)) : null;
-      weight = keepWeights ? lastTop : (suggestNext(ex, p, last).weight ?? lastTop);
-      if (weight === 0) weight = null;
-    }
+    // The same targets the workout screen shows for each set.
+    const { weight } = exerciseTargets(ex, p, recentSessions(item.exerciseId, opts.history), {
+      now: opts.now,
+      phase: pos.phase,
+      progression: plan.progression,
+    });
     exercises.push({
       id: uid(),
       exerciseId: item.exerciseId,

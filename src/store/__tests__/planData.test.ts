@@ -252,8 +252,9 @@ const doneSet = (weight: number, reps: number): WorkoutSet => ({ id: `s${weight}
 const history = (exerciseId: string, sets: WorkoutSet[]): Workout => ({
   id: `h-${exerciseId}`,
   name: 'Earlier',
-  startedAt: 1793000000000,
-  finishedAt: 1793003600000,
+  // A few days ago: after two weeks away the app suggests a lighter start.
+  startedAt: Date.now() - 3 * 86_400_000,
+  finishedAt: Date.now() - 3 * 86_400_000 + 3_600_000,
   exercises: [{ id: 'he', exerciseId, restSec: 90, sets, pain: null, note: '' }],
 });
 

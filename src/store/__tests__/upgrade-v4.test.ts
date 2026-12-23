@@ -26,6 +26,9 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 
+/** The three rest settings version 7 adds. Everything else must come through as it was. */
+const REST_SETTINGS = { restSound: true, restFullScreen: true, restByExercise: {} };
+
 type File = {
   settings: { programStart: string };
   workouts: unknown[];
@@ -152,7 +155,7 @@ describe('a phone holding version 3 data', () => {
     expect(s.plans).toEqual(exportV3.plans);
     expect(s.activePlanId).toBe(exportV3.activePlanId);
     expect(s.planState).toEqual(exportV3.planState);
-    expect(s.settings).toEqual(exportV3.settings);
+    expect(s.settings).toEqual({ ...exportV3.settings, ...REST_SETTINGS });
     expect(s.active).toEqual(saved.active);
     expect(s.warmupChecked).toEqual([1]);
     expect(s.activeSport).toBeNull();
@@ -190,7 +193,7 @@ describe('a version 4 backup with sport sessions', () => {
     const s = useStore.getState();
     expect(s.workouts).toEqual(exportV4.workouts);
     const out = JSON.parse(s.exportData());
-    expect({ ...out, exportedAt: exportV4.exportedAt }).toEqual({ ...exportV4, version: DATA_VERSION, customExercises: [] });
+    expect({ ...out, exportedAt: exportV4.exportedAt }).toEqual({ ...exportV4, version: DATA_VERSION, settings: { ...exportV4.settings, ...REST_SETTINGS }, customExercises: [] });
   });
 
   it('never exports a session in progress, and its export imports back the same', () => {
@@ -248,15 +251,15 @@ describe('the step to version 4', () => {
 
   it('adds the two sport keys to store data', () => {
     const out = migrate(v3Store, 3);
-    expect(out).toEqual({ ...v3Store, activeSport: null, cooldownChecked: [], customExercises: [], planDraft: null });
+    expect(out).toEqual({ ...v3Store, settings: { ...v3Store.settings, ...REST_SETTINGS }, activeSport: null, cooldownChecked: [], customExercises: [], planDraft: null });
     expect(out.workouts).toBe(v3Store.workouts);
     expect(out.plans).toBe(v3Store.plans);
-    expect(out.settings).toBe(v3Store.settings);
+    expect(out.settings).toEqual({ ...v3Store.settings, ...REST_SETTINGS });
   });
 
   it('adds no store-only keys to a backup file', () => {
     const out = migrate(v3File, 3);
-    expect(out).toEqual({ ...v3File, customExercises: [] });
+    expect(out).toEqual({ ...v3File, settings: { ...v3File.settings, ...REST_SETTINGS }, customExercises: [] });
     for (const key of STORE_ONLY) expect(out).not.toHaveProperty(key);
     // A backup file from any version gets none of the store's keys either.
     for (const [file, version] of [
@@ -275,7 +278,7 @@ describe('the step to version 4', () => {
     expect(migrate(once, DATA_VERSION)).toEqual(once);
     const withSport = { ...once, activeSport: { id: 'x', sport: 'running' }, cooldownChecked: [1, 3] };
     expect(migrate(withSport, 3)).toEqual(withSport);
-    expect(migrate(migrate(v3File, 3), 3)).toEqual({ ...v3File, customExercises: [] });
+    expect(migrate(migrate(v3File, 3), 3)).toEqual({ ...v3File, settings: { ...v3File.settings, ...REST_SETTINGS }, customExercises: [] });
   });
 
   it('keeps fields it does not know about', () => {

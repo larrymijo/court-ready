@@ -7,11 +7,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { getExercise } from '@/data/exercises';
 import { addDaysISO, parseISODate } from '@/lib/dates';
-import { lastPerformance, suggestNext } from '@/lib/progression';
+import { lastPerformance, type LastPerformance } from '@/lib/progression';
 import * as legacy from '@/lib/__fixtures__/legacy-program';
 import type { LegacyFixture } from '@/lib/__fixtures__/legacy-program';
 import legacyJson from '@/lib/__fixtures__/court-ready-legacy.json';
-import type { RoutineId, Settings, Workout, WorkoutExercise, WorkoutSet } from '@/lib/types';
+import type { ExerciseDef, RoutineId, Settings, Workout, WorkoutExercise, WorkoutSet } from '@/lib/types';
 import { migrate } from '@/store/migrations';
 import { useStore } from '@/store/useStore';
 
@@ -28,6 +28,17 @@ const ROUTINES = routinesJson.routines as Record<RoutineId, { name: string; item
 const START = fixture.start;
 
 // --- The old builder, frozen. Only its inputs come from fixtures. ---
+
+/** Double progression as it was: every set at the top of the range means one weight step more. */
+function oldWeight(ex: ExerciseDef, repsMax: number, last: LastPerformance | null): number | null {
+  if (!last) return null;
+  const top = Math.max(...last.sets.map((s) => s.weight ?? 0));
+  if (ex.increment > 0 && last.sets.every((s) => (s.weight ?? 0) === top && (s.reps ?? 0) >= repsMax)) {
+    const step = ex.increment >= 1 ? 0.5 : 0.25;
+    return Math.round((top + ex.increment) / step) * step;
+  }
+  return top;
+}
 
 function oldNewSet(weight: number | null): WorkoutSet {
   return { id: 'old', type: 'normal', weight, reps: null, rir: null, done: false };
@@ -54,7 +65,7 @@ function oldBuildRoutineWorkout(
     let weight: number | null = null;
     if (ex.tracking === 'weight_reps') {
       const lastTop = last ? Math.max(...last.sets.map((s) => s.weight ?? 0)) : null;
-      weight = pos.phase === 'deload' ? lastTop : (suggestNext(ex, p, last).weight ?? lastTop);
+      weight = pos.phase === 'deload' ? lastTop : oldWeight(ex, p.repsMax, last);
       if (weight === 0) weight = null;
     }
     exercises.push({
@@ -147,6 +158,18 @@ const HISTORY: Workout[] = [
   },
 ];
 
+/**
+ * The history moved to end the day before `at`. Since phase 7 a break of more than two weeks starts
+ * lighter (progression.test.ts), so the old weights only hold for someone who keeps training.
+ */
+function recentHistory(at: Date): Workout[] {
+  const shift = at.getTime() - 86_400_000 - HISTORY[0].startedAt;
+  const move = (w: Workout): Workout => ({ ...w, startedAt: w.startedAt + shift, finishedAt: w.finishedAt! + shift });
+  useStore.setState({ workouts: UPGRADED.map(move) });
+  return HISTORY.map(move);
+}
+let UPGRADED: Workout[] = [];
+
 const CASES: [RoutineId, boolean][] = [
   ['uppera', false],
   ['lower', false],
@@ -164,7 +187,7 @@ function comparable(w: Workout) {
   };
 }
 
-const settings: Settings = { programStart: START, restTimer: true, vibrate: true, keepAwake: true, lastExportAt: null };
+const settings: Settings = { programStart: START, restTimer: true, vibrate: true, restSound: true, restFullScreen: true, restByExercise: {}, keepAwake: true, lastExportAt: null };
 
 beforeAll(async () => {
   jest.useFakeTimers({
@@ -188,6 +211,7 @@ beforeAll(async () => {
   await AsyncStorage.clear();
   // Court-Ready exactly as the upgrade from version 2 saves it.
   const upgraded = migrate({ settings, workouts: HISTORY, body: [] }, 2) as Record<string, unknown>;
+  UPGRADED = upgraded.workouts as Workout[];
   useStore.setState({
     settings,
     workouts: upgraded.workouts as Workout[],
@@ -220,7 +244,7 @@ describe.each(Array.from({ length: 40 }, (_, i) => i + 1))('week %i', (week) => 
     at.setHours(12);
     jest.setSystemTime(at);
 
-    const old = oldBuildRoutineWorkout(routineId, gameMode, settings, HISTORY, today);
+    const old = oldBuildRoutineWorkout(routineId, gameMode, settings, recentHistory(at), today);
     useStore.getState().startRoutine(routineId, { gameMode });
     const built = useStore.getState().active!;
 
@@ -250,7 +274,7 @@ describe.each(Array.from({ length: 40 }, (_, i) => i + 1))("startPlanWorkout('co
     jest.setSystemTime(at);
 
     expect(useStore.getState().activePlanId).toBe('court-ready');
-    const old = oldBuildRoutineWorkout(routineId, applies, settings, HISTORY, today);
+    const old = oldBuildRoutineWorkout(routineId, applies, settings, recentHistory(at), today);
     expect(useStore.getState().startPlanWorkout('court-ready', routineId, { gameMode: asked })).toBe(true);
     const built = useStore.getState().active!;
 

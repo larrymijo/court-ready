@@ -1,0 +1,81 @@
+// The order of a workout in progress: which set is next, and which exercise comes after it.
+import type { SetGoal } from '@/lib/progression';
+import type { WorkoutExercise, WorkoutSet } from '@/lib/types';
+
+/** The set to log now: the first one that isn't done. */
+export function currentSet(we: Pick<WorkoutExercise, 'sets'> | undefined): WorkoutSet | undefined {
+  return we?.sets.find((s) => !s.done);
+}
+
+/** Indexes of the exercises in the same superset, in a row around `index`. Just `index` for a straight exercise. */
+export function supersetOf(exercises: readonly Pick<WorkoutExercise, 'group'>[], index: number): number[] {
+  const group = exercises[index]?.group;
+  if (!group) return [index];
+  let from = index;
+  let to = index;
+  while (exercises[from - 1]?.group === group) from--;
+  while (exercises[to + 1]?.group === group) to++;
+  return Array.from({ length: to - from + 1 }, (_, i) => from + i);
+}
+
+/**
+ * The exercise to show after a set was logged on `index`. Warm-up sets stay on their exercise until
+ * they are done. A superset goes round its partners. Then the next exercise with sets left, then an
+ * earlier one that was skipped. Null when every set is done.
+ */
+export function nextExercise(
+  exercises: readonly Pick<WorkoutExercise, 'group' | 'sets'>[],
+  index: number,
+): number | null {
+  const open = (i: number) => currentSet(exercises[i]) !== undefined;
+  if (exercises[index] && currentSet(exercises[index])?.type === 'warmup') return index;
+
+  const partners = supersetOf(exercises, index);
+  const at = partners.indexOf(index);
+  for (let n = 1; n <= partners.length; n++) {
+    const i = partners[(at + n) % partners.length];
+    if (open(i)) return i;
+  }
+  for (let n = 1; n < exercises.length; n++) {
+    const i = (index + n) % exercises.length;
+    if (open(i)) return i;
+  }
+  return null;
+}
+
+/** Where a workout opens: the exercise logged last if it goes on, or null for the start page. */
+export function resumeAt(exercises: readonly WorkoutExercise[]): number | null {
+  let latest = -1;
+  let latestAt = 0;
+  exercises.forEach((e, i) =>
+    e.sets.forEach((s) => {
+      if (s.done && (s.doneAt ?? 0) >= latestAt) {
+        latest = i;
+        latestAt = s.doneAt ?? 0;
+      }
+    }),
+  );
+  return latest < 0 ? null : nextExercise(exercises, latest);
+}
+
+/**
+ * What each set of the exercise will be logged as, unless it is changed: what is entered in the
+ * set, then the goal, then what was just done. Shown on the set and on the Log button, so what you
+ * see is what is saved. `goals` are the working sets' goals (exerciseTargets, or last time's sets
+ * for an exercise without a target). `followToday`: without a history, reps follow today's last set.
+ */
+export function plannedSets(sets: readonly WorkoutSet[], goals: readonly SetGoal[], followToday = false): SetGoal[] {
+  let working = 0;
+  const seen: Record<WorkoutSet['type'], SetGoal> = {
+    normal: { weight: null, reps: null },
+    warmup: { weight: null, reps: null },
+  };
+  return sets.map((s) => {
+    const goal = s.type === 'normal' ? goals[Math.min(working++, goals.length - 1)] : undefined;
+    const today = seen[s.type];
+    const reps = followToday ? (today.reps ?? goal?.reps) : (goal?.reps ?? today.reps);
+    const out = { weight: s.weight ?? today.weight ?? goal?.weight ?? null, reps: s.reps ?? reps ?? null };
+    if (s.done) seen[s.type] = out;
+    return out;
+  });
+}

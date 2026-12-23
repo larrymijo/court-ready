@@ -231,6 +231,10 @@ export interface WorkoutSet {
   reps: number | null;
   rir: number | null;
   done: boolean;
+  /** When it was first logged (ms since 1970). From data version 7. */
+  doneAt?: number;
+  /** The rest taken after it, in seconds, when the rest timer ran. From data version 7. */
+  restSec?: number;
 }
 
 export interface SetTarget {
@@ -342,6 +346,12 @@ export interface Settings {
   programStart: string;
   restTimer: boolean;
   vibrate: boolean;
+  /** A short sound when the rest is over. */
+  restSound: boolean;
+  /** The rest timer opens full screen. Off: the small bar. */
+  restFullScreen: boolean;
+  /** Rest in seconds changed with −15 and +15, by exercise id. Used instead of the plan's. */
+  restByExercise: Record<string, number>;
   keepAwake: boolean;
   /** When the last backup was exported (ms since 1970); null if never. */
   lastExportAt: number | null;
