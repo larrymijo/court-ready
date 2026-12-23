@@ -2,7 +2,7 @@
 
 This is the Court-Ready polish plan (first written 9 Nov 2026), revised on 11 Nov 2026 for a broader direction: the app becomes **Hybrid**, one place for sport and gym training in the same weekly plan. The file keeps its name so existing links still work.
 
-**Status on 23 Dec 2026.** Phases 0 to 6 are live in Hybrid (phase 5 since 20 Nov, phase 6 since 23 Dec). Phase 7 is built on a branch on top of phase 6 and is not on beta yet.
+**Status on 23 Dec 2026.** Phases 0 to 6 are live in Hybrid (phase 5 since 20 Nov, phase 6 since 23 Dec). Phase 7 is on beta since 23 Dec and waits for the owner's trial on the phone, with music playing to test the end-of-rest sound.
 
 Design reference: [Court-Ready Monochrome canvas](https://claude.ai/artifact/2C6G8CAQJLNT8wrDwTv3LU) with eight screens. The new screens (plan list, week view, week editor, sport session) are drawn there at the start of their phase and agreed before they are built.
 
@@ -422,7 +422,7 @@ Done when: you can build a hybrid plan from nothing in the app (for example Mon 
 
 Data checks: editing or deleting a plan or workout never changes finished sessions; a session whose workout or plan was deleted still opens with its name and numbers; your plans are in backups and import back; a draft never changes the active plan until it is saved.
 
-### Phase 7. Workout flow (was phase 4, built, not on beta yet)
+### Phase 7. Workout flow (was phase 4, on beta since 23 Dec)
 
 You get: logging a whole session with one thumb, a rest timer you can read from the floor, warm-up sets and targets worked out for you. It works the same for any plan and any exercise, including your own.
 
