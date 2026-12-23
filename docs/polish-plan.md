@@ -2,7 +2,7 @@
 
 This is the Court-Ready polish plan (first written 9 Nov 2026), revised on 11 Nov 2026 for a broader direction: the app becomes **Hybrid**, one place for sport and gym training in the same weekly plan. The file keeps its name so existing links still work.
 
-**Status on 23 Dec 2026.** Phases 0 to 5 are live in Hybrid (phase 5 since 20 Nov). Phase 6 is on beta since 29 Nov and waits for the owner's trial on the phone. Phase 7 is built on a branch on top of phase 6 and is not on beta yet.
+**Status on 23 Dec 2026.** Phases 0 to 5 are live in Hybrid (phase 5 since 20 Nov). Phase 6 is on beta since 29 Nov. The owner's trial on the phone matched (confirmed 23 Dec), so it waits only for a fresh backup and an OK to go to the main app. Phase 7 is built on a branch on top of phase 6 and is not on beta yet.
 
 Design reference: [Court-Ready Monochrome canvas](https://claude.ai/artifact/2C6G8CAQJLNT8wrDwTv3LU) with eight screens. The new screens (plan list, week view, week editor, sport session) are drawn there at the start of their phase and agreed before they are built.
 
@@ -401,7 +401,7 @@ Done when: everything is searchable with no signal, every lift, drill and stretc
 
 Data checks: every exercise id in your history still resolves to the same exercise; a backup from before this phase imports.
 
-### Phase 6. Custom and hybrid plans (was the editor part of phase 3, on beta since 29 Nov)
+### Phase 6. Custom and hybrid plans (was the editor part of phase 3, on beta since 29 Nov, trial passed)
 
 You get: create, name, edit, copy, save and delete your own plans, with weeks that mix gym workouts and sports.
 
