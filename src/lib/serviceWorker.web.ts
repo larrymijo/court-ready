@@ -35,10 +35,16 @@ function cachePlanMedia(registration: ServiceWorkerRegistration): void {
   const queue = () => {
     // The parent main worker may still control a first visit to beta. Address this registration
     // directly so the two copies never send their plan order to each other's workers.
-    const worker = registration.active;
-    if (!worker || !navigator.onLine || !useStore.persist.hasHydrated()) return;
-    const { plans, activePlanId } = useStore.getState();
-    worker.postMessage({ type: 'court-ready:cache-media', exerciseIds: planMediaOrder(plans, activePlanId) });
+    // Photos are an extra. This also runs at the moment the saved data has loaded, and an error there
+    // would stop the app from opening at all.
+    try {
+      const worker = registration.active;
+      if (!worker || !navigator.onLine || !useStore.persist.hasHydrated()) return;
+      const { plans, activePlanId } = useStore.getState();
+      worker.postMessage({ type: 'court-ready:cache-media', exerciseIds: planMediaOrder(plans, activePlanId) });
+    } catch {
+      // The next visit or plan change tries again.
+    }
   };
   useStore.persist.onFinishHydration(queue);
   useStore.subscribe((state, previous) => {
