@@ -351,7 +351,8 @@ export function StatTile({
         {value}
       </Txt>
       {caption != null ? (
-        <Txt v="tiny" numberOfLines={2}>
+        // Two lines as planned; the third is for a narrow phone, so nothing is cut off.
+        <Txt v="tiny" numberOfLines={3}>
           {caption}
         </Txt>
       ) : null}
@@ -449,6 +450,7 @@ export function Segmented<T extends string>({
   value,
   onChange,
   onCard,
+  fit,
   style,
 }: {
   options: { value: T; label: string }[];
@@ -456,6 +458,8 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
   /** Set when it sits on a card, so it stays visible against the card's grey. */
   onCard?: boolean;
+  /** Segments as wide as their words need, instead of all the same. For more than four. */
+  fit?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   return (
@@ -466,9 +470,9 @@ export function Segmented<T extends string>({
           <Pressable
             key={o.value}
             accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
+            aria-selected={on}
             onPress={() => onChange(o.value)}
-            style={styles.segment}>
+            style={[styles.segment, fit && styles.segmentFit]}>
             <View style={[styles.segmentFill, on && styles.segmentOn]}>
               <Text style={[styles.segmentText, on && { color: C.text }]} numberOfLines={1}>
                 {o.label}
@@ -818,6 +822,7 @@ const styles = StyleSheet.create({
   segmented: { flexDirection: 'row', height: SIZE.touch, borderRadius: R.small, backgroundColor: C.surface, paddingHorizontal: 2 },
   // The tap target is the full 44 px; the pill drawn inside it is a little smaller.
   segment: { flex: 1, paddingVertical: 3, paddingHorizontal: 1 },
+  segmentFit: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
   segmentFill: { flex: 1, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   segmentOn: { backgroundColor: C.track },
   segmentText: { ...T.secondary, fontWeight: '600', color: C.textFaint },

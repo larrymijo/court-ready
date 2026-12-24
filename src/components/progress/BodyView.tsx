@@ -3,14 +3,15 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { LineChart } from '@/components/LineChart';
+import { LineChart } from '@/components/charts/LineChart';
 import { Button, Card, EmptyState, ListRow, Row, SectionTitle, Stat, StatTile, Txt } from '@/components/ui';
 import { weeklyAdvice } from '@/lib/body';
 import { addDaysISO, parseISODate, todayISO } from '@/lib/dates';
 import {
-  averageOf, chartTime, dayLine, formatCount, formatSleep, formatWeight, weightRate, weightSeries, type DayAverage, type DayField,
+  averageOf, chartTime, dayLine, formatCount, formatSleep, formatWeight, weightChange, weightRate, weightSeries, type DayAverage, type DayField,
 } from '@/lib/dayLog';
 import { formatChange, formatDate, formatKg, formatShortDate, plural } from '@/lib/format';
+import { dayText, inRange, periodSpan, type Period } from '@/lib/statsPeriod';
 import type { DayLog, Plan } from '@/lib/types';
 import { useStore } from '@/store/useStore';
 import { C, S } from '@/theme';
@@ -28,27 +29,29 @@ function planRateText(range: NonNullable<Plan['targets']>['weightPctPerWeek']): 
   return `Plan: ${a === b ? signed(a) : `${signed(a)} to ${signed(b)}`}% a week.`;
 }
 
-/** Progress, Body: what the daily check-ins add up to, and every day to open and change. */
-export function BodyView() {
+/** Progress, Body: what the daily check-ins add up to, and every day to open and change. The charts follow the period. */
+export function BodyView({ period: chosen }: { period: Period }) {
   const dayLogs = useStore((s) => s.dayLogs);
   const plan = useStore((s) => s.plans.find((p) => p.id === s.activePlanId));
   const [shown, setShown] = useState(PAGE);
   const today = todayISO();
   const series = useMemo(() => weightSeries(dayLogs), [dayLogs]);
+  // "All time" starts with the first check-in here, which may be before the first workout.
+  const period = chosen.id === 'all' && dayLogs.length > 0 ? { ...chosen, from: dayLogs[0].date } : chosen;
   const days = useMemo(() => [...dayLogs].reverse(), [dayLogs]);
 
   return (
     <>
       <Button variant="secondary" icon="create-outline" title="Check in" onPress={() => router.push('/check-in')} />
       {series.length > 0 ? (
-        <WeightCard dayLogs={dayLogs} series={series} today={today} plan={plan} />
+        <WeightCard dayLogs={dayLogs} series={series} today={today} plan={plan} period={period} />
       ) : (
         <EmptyState icon="scale-outline" title="No weigh-ins yet" body="Your weight, its 7-day average and how fast it changes show up here." />
       )}
       {/* The advice is about the food plan's calories, so it only fits a plan that has it. */}
       {plan?.articles?.includes('food') ? <WeeklyAdvice dayLogs={dayLogs} today={today} /> : null}
       <Averages dayLogs={dayLogs} today={today} targets={plan?.targets} />
-      <WaistCard dayLogs={dayLogs} />
+      <WaistCard dayLogs={dayLogs} period={period} />
 
       {days.length > 0 ? (
         <>
@@ -75,17 +78,17 @@ export function BodyView() {
   );
 }
 
-function WeightCard({ dayLogs, series, today, plan }: {
+function WeightCard({ dayLogs, series: all, today, plan, period }: {
   dayLogs: DayLog[];
   series: ReturnType<typeof weightSeries>;
   today: string;
   plan?: Plan;
+  period: Period;
 }) {
-  const latest = series[series.length - 1];
+  const latest = all[all.length - 1];
   const rate = weightRate(dayLogs, today);
-  // The first week as one number: a single first morning says little.
-  const firstWeekEnd = addDaysISO(series[0].date, 6);
-  const first = averageOf(dayLogs, 'weight', firstWeekEnd);
+  const change = weightChange(dayLogs, period);
+  const series = all.filter((p) => inRange(p.date, period));
   const stale = latest.date < addDaysISO(today, -6);
   return (
     <Card>
@@ -96,17 +99,24 @@ function WeightCard({ dayLogs, series, today, plan }: {
           label={stale ? `7-day average on ${formatShortDate(chartTime(latest.date))}` : '7-day average'}
         />
         <Stat value={rate ? formatChange(rate.kg) : '–'} label={rate ? `in a week (${signed(rate.pct)}%)` : 'in a week'} />
-        <Stat value={first && latest.date > firstWeekEnd ? formatChange(latest.average - first.value) : '–'} label="since you started" />
+        <Stat value={change ? formatChange(change.kg) : '–'} label={change && !change.whole ? `since ${dayText(change.from, today)}` : periodSpan(period)} />
       </Row>
       {plan?.targets?.weightPctPerWeek ? <Txt v="small">{planRateText(plan.targets.weightPctPerWeek)}</Txt> : null}
-      <LineChart
-        points={series.map((p) => ({ x: chartTime(p.date), y: p.average }))}
-        dots={series.length <= MAX_DOTS ? series.map((p) => ({ x: chartTime(p.date), y: p.weight })) : []}
-        formatY={formatWeight}
-      />
-      <Txt v="caption">
-        {series.length <= MAX_DOTS ? 'The line is the 7-day average, the dots are single mornings.' : 'The line is the 7-day average.'}
-      </Txt>
+      {series.length > 0 ? (
+        <>
+          <LineChart
+            points={series.map((p) => ({ x: chartTime(p.date), y: p.average }))}
+            dots={series.length <= MAX_DOTS ? series.map((p) => ({ x: chartTime(p.date), y: p.weight })) : []}
+            formatY={formatWeight}
+            label={`Weight ${periodSpan(period)}: the 7-day average went from ${formatWeight(series[0].average)} to ${formatWeight(latest.average)} kg`}
+          />
+          <Txt v="caption">
+            {series.length <= MAX_DOTS ? 'The line is the 7-day average, the dots are single mornings.' : 'The line is the 7-day average.'}
+          </Txt>
+        </>
+      ) : (
+        <Txt v="caption">No weigh-ins {periodSpan(period)}. Choose a longer period to see the line.</Txt>
+      )}
     </Card>
   );
 }
@@ -161,9 +171,12 @@ function Averages({ dayLogs, today, targets }: { dayLogs: DayLog[]; today: strin
   );
 }
 
-function WaistCard({ dayLogs }: { dayLogs: DayLog[] }) {
-  const waists = dayLogs.flatMap((d) => (d.waist === undefined ? [] : [{ x: chartTime(d.date), y: d.waist }]));
-  if (waists.length === 0) return null;
+function WaistCard({ dayLogs, period }: { dayLogs: DayLog[]; period: Period }) {
+  const all = dayLogs.flatMap((d) => (d.waist === undefined ? [] : [{ x: chartTime(d.date), y: d.waist, date: d.date }]));
+  if (all.length === 0) return null;
+  // Measured every two weeks: with fewer than two in the period, the last two say more than one.
+  const inPeriod = all.filter((w) => inRange(w.date, period));
+  const waists = inPeriod.length > 1 ? inPeriod : all.slice(-2);
   const first = waists[0];
   const latest = waists[waists.length - 1];
   const change = Math.round((latest.y - first.y) * 10) / 10;
@@ -174,7 +187,7 @@ function WaistCard({ dayLogs }: { dayLogs: DayLog[] }) {
         <Stat value={`${formatKg(latest.y)} cm`} label={formatShortDate(latest.x)} />
         <Stat value={waists.length > 1 ? `${change === 0 ? '0' : signed(change)} cm` : '–'} label={`since ${formatShortDate(first.x)}`} />
       </Row>
-      {waists.length > 1 ? <LineChart points={waists} formatY={formatWeight} /> : null}
+      {waists.length > 1 ? <LineChart points={waists} formatY={formatWeight} label={`Waist, from ${formatKg(first.y)} to ${formatKg(latest.y)} cm`} /> : null}
     </Card>
   );
 }
