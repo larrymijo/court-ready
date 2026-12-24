@@ -102,7 +102,9 @@ export function detectPRs(
       consider(now, 'volume', setVolume(s), s, workout.startedAt);
       consider(now, 'reps', s.reps ?? 0, s, workout.startedAt);
     }
-    const kinds: PRKind[] = def?.tracking === 'reps' ? ['reps'] : ['weight', 'e1rm', 'volume'];
+    // Without weight only the reps can be a record: pull-ups before the first belt weight.
+    const noWeight = !now.weight && (!before.weight || def?.equipment === 'bodyweight');
+    const kinds: PRKind[] = def?.tracking === 'reps' || noWeight ? ['reps'] : ['weight', 'e1rm', 'volume'];
     for (const kind of kinds) {
       const n = now[kind];
       const b = before[kind];

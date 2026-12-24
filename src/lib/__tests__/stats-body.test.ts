@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { EXERCISE_BY_ID } from '@/data/exercises';
+import { exercise, gym } from '@/lib/__fixtures__/training';
 import { weeklyAdvice } from '@/lib/body';
 import { daysBetween, mondayOfISO } from '@/lib/dates';
 import { weightRate } from '@/lib/dayLog';
@@ -73,6 +74,20 @@ describe('stats', () => {
     expect(detectPRs(second, [first], get).map((pr) => pr.kind)).toEqual(['weight', 'volume']);
     expect(exerciseBests('farmers_walk', workouts).e1rm).toBeUndefined();
     expect(exerciseSeries('farmers_walk', workouts)[1]).toMatchObject({ topWeight: 24, bestE1rm: 0 });
+  });
+
+  it('gives pull-ups without weight a record at the end of the workout too', () => {
+    const before = [gym('2026-11-01', [exercise('pullup', [[null, 8]])])];
+    expect(detectPRs(gym('2026-11-08', [exercise('pullup', [[null, 9], [null, 7]])]), before, get)).toEqual([
+      { exerciseId: 'pullup', kind: 'reps', value: 9, weight: 0, reps: 9 },
+    ]);
+    expect(detectPRs(gym('2026-11-08', [exercise('pullup', [[null, 8]])]), before, get)).toEqual([]);
+    // The first belt weight is judged as weight, and body weight again later by its reps.
+    const belt = gym('2026-11-15', [exercise('pullup', [[2.5, 8]])]);
+    expect(detectPRs(belt, before, get).map((p) => p.kind)).toEqual(['weight', 'e1rm', 'volume']);
+    expect(detectPRs(gym('2026-11-22', [exercise('pullup', [[null, 10]])]), [belt, ...before], get).map((p) => p.kind)).toEqual(['reps']);
+    // A weight that was forgotten once is not a record in reps.
+    expect(detectPRs(gym('2026-11-22', [exercise('incline', [[null, 20]])]), [gym('2026-11-01', [exercise('incline', [[22, 8]])])], get)).toEqual([]);
   });
 
   it('counts hard sets per muscle (helpers count half)', () => {
