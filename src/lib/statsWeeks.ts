@@ -1,9 +1,9 @@
 // The weeks of a period, day by day: what was trained, and what the plan had planned.
 import { addDaysISO, mondayOfISO, parseISODate } from '@/lib/dates';
 import { formatShortDate } from '@/lib/format';
-import { recordKind } from '@/lib/plans';
+import { planPosition, recordKind } from '@/lib/plans';
 import { planWeekView } from '@/lib/planView';
-import { inRange, sessionDay, type Period } from '@/lib/statsPeriod';
+import { firstSessionDay, inRange, sessionDay, type Period } from '@/lib/statsPeriod';
 import type { GymWorkout, PhaseId, Plan, PlanState, Workout } from '@/lib/types';
 
 export interface KindCount {
@@ -31,8 +31,9 @@ export interface TrainingWeek {
   days: DayMark[];
   /** The plan in use now was in use that week, so there is something to compare with. */
   covered: boolean;
-  /** Week inside the plan and its phase, when it was in use. */
+  /** Week inside the plan; null before its start. */
   planWeek: number | null;
+  /** The plan's phase that week, when it was in use. */
   phase: PhaseId | null;
   /** A lighter week of the plan. */
   lighter: boolean;
@@ -52,17 +53,22 @@ const none = (): KindCount => ({ gym: 0, sport: 0 });
 export const sumCounts = (list: readonly KindCount[]): KindCount =>
   list.reduce((a, b) => ({ gym: a.gym + b.gym, sport: a.sport + b.sport }), none());
 
-/** Whether the plan was the one in use in a week: it had started, and it wasn't another plan's week. */
+/**
+ * Whether the plan was the one in use in a week. Its own sessions say so best: they still do after its
+ * start was moved. Without any, it counts from its start on, unless that was another plan's week.
+ */
 function planInUse(plan: Plan, state: PlanState | undefined, monday: string, sessions: readonly Workout[]): boolean {
+  if (sessions.some((w) => w.planId === plan.id)) return true;
   if (!state || typeof state.start !== 'string' || monday < mondayOfISO(state.start)) return false;
-  return !sessions.some((w) => w.planId && w.planId !== plan.id) || sessions.some((w) => w.planId === plan.id);
+  return !sessions.some((w) => w.planId);
 }
 
 /**
  * The weeks from the first to the last day of a period, Monday first. A planned session counts from
  * the day after it was planned, or as soon as it is done (on any day of that week); in "This week"
- * the whole week counts, as on Today. The plan is taken as it is now: earlier versions aren't kept.
- * `today` is only given for a period that ended before it.
+ * the whole week counts, as on Today. What was planned before the first session ever doesn't count: the
+ * app wasn't there yet. The plan is taken as it is now, as earlier versions aren't kept, but a week's
+ * phase is the one its sessions were done in. `today` is only given for a period that ended before it.
  */
 export function trainingWeeks(input: {
   period: Period;
@@ -73,6 +79,7 @@ export function trainingWeeks(input: {
 }): TrainingWeek[] {
   const { period, workouts, plan, state, today = period.to } = input;
   const firstMonday = mondayOfISO(period.from);
+  const firstDay = firstSessionDay(workouts);
   const byWeek = new Map<string, Workout[]>();
   for (const w of workouts) {
     if (!w.finishedAt) continue;
@@ -87,14 +94,17 @@ export function trainingWeeks(input: {
   const out: TrainingWeek[] = [];
   for (let monday = firstMonday; monday <= period.to; monday = addDaysISO(monday, 7)) {
     const sessions = byWeek.get(monday) ?? [];
-    const covered = !!plan && planInUse(plan, state, monday, sessions);
+    const covered = !!plan && planInUse(plan, state, monday, sessions) && !(firstDay && addDaysISO(monday, 6) < firstDay);
     const view = covered ? planWeekView(plan!, state, sessions, monday) : null;
-    const phase = view?.position?.phase ?? 'build';
+    const recorded = sessions.find((w) => w.planId === plan?.id && w.phase && w.week);
+    const started = plan && state && typeof state.start === 'string' && monday >= mondayOfISO(state.start);
+    const position = started ? planPosition(plan, state, monday) : null;
+    const phase = recorded?.phase ?? position?.phase ?? 'build';
     const week: TrainingWeek = {
       monday,
       days: [],
       covered,
-      planWeek: view?.position?.week ?? null,
+      planWeek: recorded?.week ?? position?.week ?? null,
       phase: covered ? phase : null,
       lighter: covered && phase === 'deload',
       planned: none(),
@@ -120,10 +130,11 @@ export function trainingWeeks(input: {
         if (s.optional) continue;
         const doneOn = s.done && s.doneOnWeekday != null ? addDaysISO(monday, s.doneOnWeekday) : null;
         const doneInside = doneOn !== null && inRange(doneOn, period);
+        const over = inside && date < today && !(firstDay && date < firstDay);
         if (doneInside) planDone[s.kind]++;
         if (!s.done && date >= today) mark.open[s.kind] = true;
-        if (!s.done && inside && date < today) mark.missed = true;
-        if (!(period.id === 'week' || doneInside || (inside && (s.done || date < today)))) continue;
+        if (!s.done && over) mark.missed = true;
+        if (!(period.id === 'week' || doneInside || over || (inside && s.done))) continue;
         week.planned[s.kind]++;
         if (s.done) week.done[s.kind]++;
         if (s.kind === 'gym') {

@@ -101,13 +101,34 @@ describe('trainingWeeks', () => {
     expect(weeks[0].workouts.map((w) => w.workout.id)).toEqual(['uppera', 'lower', 'upperb']);
   });
 
-  it("asks nothing of weeks before the plan started or in which another plan was followed", () => {
+  it('asks nothing of weeks before the plan started or in which another plan was followed', () => {
+    const loose = W6.map((w) => ({ ...w, planId: undefined, sessionId: undefined }));
     const other = [gym('2026-11-23', [], { planId: 'definition', sessionId: 'push' })];
-    const { weeks, totals } = weeksOf('4w', SUN, [...W6, ...other, ...W8, ...W9], { start: '2026-11-23' });
+    const { weeks, totals } = weeksOf('4w', SUN, [...loose, ...other, ...W8, ...W9], { start: '2026-11-23' });
     expect(weeks.map((w) => w.covered)).toEqual([false, false, true, true]);
     expect(weeks[0].planned).toEqual({ gym: 0, sport: 0 });
     expect(marks(weeks[1])).toBe('G......');
     expect(totals.extra).toEqual({ gym: 4, sport: 2 });
+  });
+
+  it('still knows the weeks of the plan after its start was moved', () => {
+    const before = [...W7, ...W8].map((w) => ({ ...w, week: w.startedAt < W8[0].startedAt ? 7 : 8, phase: w.startedAt < W8[0].startedAt ? ('deload' as const) : ('push' as const) }));
+    const { weeks, comparison } = weeksOf('4w', SUN, [...W6, ...before, ...W9], { start: '2026-12-07' });
+    expect(weeks.map((w) => w.covered)).toEqual([true, true, true, true]);
+    expect(weeks.map((w) => [w.planWeek, w.phase]).slice(1)).toEqual([[7, 'deload'], [8, 'push'], [1, 'learn']]);
+    expect(weeks[1].workouts[0].phase).toBe('deload');
+    expect(comparison).toMatchObject({ weeks: 4, whole: true });
+  });
+
+  it('counts nothing as missed from before the first session', () => {
+    // The plan started on 12 Oct, but the app was first used on Wednesday 25 Nov.
+    const { weeks, totals } = weeksOf('12w', SUN, [...W7.slice(2), ...W8, ...W9]);
+    const first = weeks.findIndex((w) => w.covered);
+    expect(weeks[first].monday).toBe('2026-11-23');
+    expect(marks(weeks[first])).toBe('..G.SG.');
+    expect(weeks[first].planned).toEqual({ gym: 2, sport: 1 });
+    expect(weeks[first - 1].planned).toEqual({ gym: 0, sport: 0 });
+    expect(totals.done).toEqual(totals.planned);
   });
 
   it('counts the last day of an earlier period as over', () => {
@@ -143,6 +164,8 @@ describe('weekLabels', () => {
 
 describe('planComparison', () => {
   const four = [...W6, ...W7, ...W8, ...W9];
+  /** The same sessions, as if they had been another plan's. */
+  const other = (list: Workout[]) => list.map((w) => ({ ...w, planId: 'definition' }));
 
   it('covers the whole period when the plan was in use all the time', () => {
     const { comparison } = weeksOf('4w', SUN, [gym('2026-08-03'), ...four, sport(SUN, 'running')]);
@@ -157,14 +180,14 @@ describe('planComparison', () => {
   });
 
   it('compares the covered part when the plan started a little later than the period', () => {
-    const { comparison } = weeksOf('4w', SUN, [gym('2026-08-03'), ...four, sport(SUN, 'running')], { start: '2026-11-23' });
+    const { comparison } = weeksOf('4w', SUN, [gym('2026-08-03'), ...other(W6), ...W7, ...W8, ...W9], { start: '2026-11-23' });
     expect(comparison).toMatchObject({ weeks: 3, whole: false });
     expect(comparison!.has('2026-11-21')).toBe(false);
     expect(comparison!.has('2026-11-23')).toBe(true);
   });
 
   it('gives none when the plan was in use for too little of the period', () => {
-    expect(weeksOf('4w', SUN, [gym('2026-08-03'), ...four, sport(SUN, 'running')], { start: '2026-11-30' }).comparison).toBeNull();
+    expect(weeksOf('4w', SUN, [gym('2026-08-03'), ...other([...W6, ...W7]), ...W8, ...W9], { start: '2026-11-30' }).comparison).toBeNull();
     expect(weeksOf('12w', SUN, [gym('2026-08-03'), ...four], { start: '2026-10-05' }).comparison).toMatchObject({ weeks: 10, whole: false });
     expect(weeksOf('all', SUN, [gym('2026-08-03'), ...four]).comparison).toBeNull();
   });

@@ -92,7 +92,8 @@ describe('muscleStats', () => {
   });
 
   it('gives the sets per week alone when the plan was not in use', () => {
-    const { of } = stats('4w', SUN, [gym('2026-08-03'), ...FOUR], { start: '2026-12-07' });
+    const others = FOUR.map((w) => ({ ...w, planId: 'definition' }));
+    const { of } = stats('4w', SUN, [gym('2026-08-03'), ...others], { start: '2026-12-07' });
     expect(of('chest').planPerWeek).toBeNull();
     expect(of('chest').flag).toBeNull();
     expect(of('chest').perWeek).toBe(of('chest').sets / 4);
