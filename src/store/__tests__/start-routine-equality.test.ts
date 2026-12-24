@@ -187,7 +187,7 @@ function comparable(w: Workout) {
   };
 }
 
-const settings: Settings = { programStart: START, restTimer: true, vibrate: true, restSound: true, restFullScreen: true, restByExercise: {}, keepAwake: true, lastExportAt: null };
+const settings: Settings = { programStart: START, restTimer: true, vibrate: true, restSound: true, restFullScreen: true, restByExercise: {}, mealPresets: [], keepAwake: true, lastExportAt: null };
 
 beforeAll(async () => {
   jest.useFakeTimers({

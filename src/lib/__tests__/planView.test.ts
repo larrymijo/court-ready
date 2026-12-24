@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { examplePlans } from '@/data/plan-templates';
 import { ARTICLES } from '@/data/guide';
 import {
+  dayTargets,
   chooseWorkoutView,
   isGuideArticleVisible,
   planDescription,
@@ -13,7 +14,6 @@ import {
   exerciseUsage,
   planListLine,
   plannedDaysText,
-  planTargetTiles,
   positionText,
   sessionsPerWeekText,
   weekSessionLine,
@@ -333,15 +333,35 @@ describe('plan screen wording', () => {
     const plain = positionText(DEFINITION, planPosition(DEFINITION, { start: '2026-10-19' }, WED));
     expect(plain).toMatchObject({ week: 'Week 4', phase: null, rule: null });
   });
+});
 
-  it('gives the targets of the plan, or none', () => {
-    expect(planTargetTiles(COURT_READY, false).map((t) => [t.value, t.caption])).toEqual([
-      ['2,100', '1,900 rest day'],
-      ['165 g', 'every day'],
-      ['10k', 'every day'],
-    ]);
-    expect(planTargetTiles(COURT_READY, true)[2].caption).toBe('7k ok today');
-    expect(planTargetTiles({ ...DEFINITION, targets: undefined }, true)).toEqual([]);
+describe('dayTargets', () => {
+  const gymDay = '2026-11-09'; // Monday, Upper A
+  const sportDay = '2026-11-10'; // Tuesday, volleyball
+  const restDay = '2026-11-12'; // Thursday, only optional sessions
+  const sport = (date: string): Workout => ({ ...done(date, 'court-ready', 'volleyball'), kind: 'sport', sport: 'volleyball' });
+
+  it('gives Court-Ready’s numbers on a gym day', () => {
+    expect(dayTargets(COURT_READY, [], gymDay)).toEqual({ kcal: 2100, proteinG: 165, steps: 10000, restDay: false, sportDay: false });
+  });
+
+  it('asks for fewer steps on a day with sport planned or played', () => {
+    expect(dayTargets(COURT_READY, [], sportDay)).toMatchObject({ kcal: 2100, steps: 7000, sportDay: true });
+    expect(dayTargets(COURT_READY, [sport(restDay)], restDay)).toMatchObject({ kcal: 2100, steps: 7000, restDay: false, sportDay: true });
+  });
+
+  it('asks for fewer calories on a day without training, optional sessions left out', () => {
+    expect(dayTargets(COURT_READY, [], restDay)).toMatchObject({ kcal: 1900, steps: 10000, restDay: true });
+    expect(dayTargets(COURT_READY, [done(restDay, 'court-ready', 'bonus')], restDay)).toMatchObject({ kcal: 2100, restDay: false });
+    // A session on another day, or one that isn't finished, changes nothing.
+    expect(dayTargets(COURT_READY, [done(gymDay, 'court-ready', 'uppera')], restDay).restDay).toBe(true);
+    expect(dayTargets(COURT_READY, [{ ...done(restDay, 'court-ready', 'bonus'), finishedAt: undefined }], restDay).restDay).toBe(true);
+  });
+
+  it('leaves out what the plan has no number for', () => {
+    expect(dayTargets(DEFINITION, [], gymDay)).toEqual({ restDay: false, sportDay: false });
+    expect(dayTargets(undefined, [], gymDay)).toEqual({ restDay: false, sportDay: false });
+    expect(dayTargets({ ...COURT_READY, targets: { kcal: 2500, steps: 8000 } }, [], restDay)).toEqual({ kcal: 2500, steps: 8000, restDay: false, sportDay: false });
   });
 });
 

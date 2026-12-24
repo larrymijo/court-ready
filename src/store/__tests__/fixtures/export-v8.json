@@ -1,0 +1,183 @@
+{
+  "app": "court-ready",
+  "version": 8,
+  "exportedAt": "2026-11-26T12:00:00.000Z",
+  "settings": {
+    "programStart": "2026-11-23",
+    "restTimer": true,
+    "vibrate": true,
+    "keepAwake": true,
+    "lastExportAt": 1795694400000,
+    "restSound": false,
+    "restFullScreen": true,
+    "restByExercise": {
+      "incline": 165
+    },
+    "mealPresets": [
+      {
+        "id": "m-oats",
+        "name": "Oats and yoghurt",
+        "kcal": 480,
+        "proteinG": 38
+      },
+      {
+        "id": "m-shake",
+        "name": "Protein shake",
+        "proteinG": 25
+      }
+    ]
+  },
+  "customExercises": [],
+  "workouts": [
+    {
+      "id": "w6-track",
+      "name": "Track practice",
+      "kind": "sport",
+      "planId": "practice-plan",
+      "planName": "Practice week",
+      "sessionId": "track",
+      "startedAt": 1795514400000,
+      "finishedAt": 1795516200000,
+      "exercises": [],
+      "sport": "running",
+      "minutes": 30,
+      "distanceKm": 4
+    },
+    {
+      "id": "w7-push",
+      "name": "Push",
+      "planId": "practice-plan",
+      "planName": "Practice week",
+      "sessionId": "push",
+      "startedAt": 1795428000000,
+      "finishedAt": 1795429800000,
+      "exercises": [
+        {
+          "id": "e7",
+          "exerciseId": "incline",
+          "restSec": 150,
+          "pain": null,
+          "note": "",
+          "sets": [
+            {
+              "id": "s1",
+              "type": "normal",
+              "weight": 22,
+              "reps": 10,
+              "rir": 2,
+              "done": true,
+              "doneAt": 1795428300000,
+              "restSec": 171
+            },
+            {
+              "id": "s2",
+              "type": "normal",
+              "weight": 22,
+              "reps": 9,
+              "rir": 1,
+              "done": true,
+              "doneAt": 1795428520000
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "dayLogs": [
+    {
+      "date": "2026-11-23",
+      "weight": 71.9,
+      "waist": 84,
+      "sleepMin": 430,
+      "rested": 3
+    },
+    {
+      "date": "2026-11-24",
+      "weight": 71.5,
+      "kcal": 2060,
+      "proteinG": 158,
+      "steps": 9120,
+      "sleepMin": 465,
+      "rested": 4
+    },
+    {
+      "date": "2026-11-25",
+      "kcal": 1870,
+      "proteinG": 141,
+      "steps": 6412
+    },
+    {
+      "date": "2026-11-26",
+      "weight": 71.6,
+      "sleepMin": 440,
+      "rested": 4
+    }
+  ],
+  "body": [
+    {
+      "date": "2026-11-23",
+      "weight": 71.9,
+      "waist": 84
+    },
+    {
+      "date": "2026-11-24",
+      "weight": 71.5
+    },
+    {
+      "date": "2026-11-26",
+      "weight": 71.6
+    }
+  ],
+  "plans": [
+    {
+      "id": "practice-plan",
+      "name": "Practice week",
+      "workouts": [],
+      "progression": "maintain",
+      "sports": [
+        {
+          "id": "track",
+          "sport": "running",
+          "name": "Track practice",
+          "minutes": 30
+        }
+      ],
+      "week": [
+        {
+          "sessions": [
+            {
+              "ref": {
+                "kind": "sport",
+                "sessionId": "track"
+              }
+            }
+          ]
+        },
+        {
+          "sessions": []
+        },
+        {
+          "sessions": []
+        },
+        {
+          "sessions": []
+        },
+        {
+          "sessions": []
+        },
+        {
+          "sessions": []
+        },
+        {
+          "sessions": []
+        }
+      ]
+    }
+  ],
+  "activePlanId": "practice-plan",
+  "planState": {
+    "practice-plan": {
+      "start": "2026-11-23"
+    }
+  }
+}

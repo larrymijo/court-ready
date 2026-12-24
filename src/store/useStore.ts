@@ -6,6 +6,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { examplePlan, examplePlans } from '@/data/plan-templates';
 import { STORE_KEY } from '@/lib/channel';
 import { isISODate, isoFromTimestamp, mondayOfISO, parseISODate, todayISO } from '@/lib/dates';
+import { bodyEntries, readDayLogs, readMealPresets, withDay, type DayPatch } from '@/lib/dayLog';
 import { defaultRest, findExercise, isLoggableExercise, makeCustomExercise, readCustomExercises, type CustomExerciseInput } from '@/lib/exerciseCatalog';
 import { uid } from '@/lib/id';
 import { addExercisesToWorkout, copyPlan, newPlan, newPlanId, removeExerciseFromPlan, validatePlan } from '@/lib/planEdit';
@@ -17,6 +18,7 @@ import { detectPRs } from '@/lib/stats';
 import type {
   ActiveSport,
   BodyEntry,
+  DayLog,
   ExerciseDef,
   Plan,
   PlanState,
@@ -49,6 +51,8 @@ export interface ExportData {
   exportedAt: string;
   settings: Settings;
   workouts: Workout[];
+  dayLogs: DayLog[];
+  /** The weigh-ins in the shape of versions before 8. Written for one release; not read when there are dayLogs. */
   body: BodyEntry[];
   plans: Plan[];
   customExercises: ExerciseDef[];
@@ -84,7 +88,8 @@ interface State {
   cooldownChecked: number[];
   /** The sport session in progress. Never exported. It can run alongside a gym workout in progress. */
   activeSport: ActiveSport | null;
-  body: BodyEntry[];
+  /** The daily check-ins, one per date, oldest first. */
+  dayLogs: DayLog[];
   rest: RestState | null;
   /** Saved plans, including edited examples. There is always at least one. */
   plans: Plan[];
@@ -181,8 +186,9 @@ interface State {
 
   /** Removes a finished gym workout or sport session from history. */
   deleteWorkout: (id: string) => void;
-  logBody: (entry: BodyEntry) => void;
-  deleteBody: (date: string) => void;
+  /** Changes one day of the daily check-in: null clears a value, what isn't mentioned stays. */
+  logDay: (date: string, patch: DayPatch) => void;
+  deleteDay: (date: string) => void;
   /** A programStart in the patch is also Court-Ready's start. */
   updateSettings: (patch: Partial<Settings>) => void;
   /** Sets the Monday of a plan's week 1. For Court-Ready, also settings.programStart. */
@@ -220,8 +226,8 @@ interface State {
 
 export type RestoreResult = { ok: true; workouts: number } | { ok: false; error: string };
 
-/** The part of the state that is saved on the phone. */
-type Saved = Pick<
+/** What is saved on the phone. `body` is there for a rolled-back app only, worked out from dayLogs. */
+type Saved = { body: BodyEntry[] } & Pick<
   State,
   | 'settings'
   | 'workouts'
@@ -229,7 +235,7 @@ type Saved = Pick<
   | 'warmupChecked'
   | 'cooldownChecked'
   | 'activeSport'
-  | 'body'
+  | 'dayLogs'
   | 'rest'
   | 'plans'
   | 'planDraft'
@@ -239,6 +245,10 @@ type Saved = Pick<
 >;
 
 const isNumberList = (v: unknown): v is number[] => Array.isArray(v) && v.every((n) => typeof n === 'number');
+
+/** The day logs of saved data; from the old weigh-ins if it has none (data edited by hand). */
+const savedDays = (data: { dayLogs?: unknown; body?: unknown }): DayLog[] =>
+  readDayLogs(Array.isArray(data.dayLogs) ? data.dayLogs : data.body);
 
 /** Ticks a step on or off in a list of ticked step indexes. */
 function toggleIndex(list: readonly number[], index: number): number[] {
@@ -277,6 +287,7 @@ function defaultSettings(programStart: string = mondayOfISO(todayISO())): Settin
     restSound: true,
     restFullScreen: true,
     restByExercise: {},
+    mealPresets: [],
     keepAwake: true,
     lastExportAt: null,
   };
@@ -359,7 +370,7 @@ export const useStore = create<State>()(
       warmupChecked: [],
       cooldownChecked: [],
       activeSport: null,
-      body: [],
+      dayLogs: [],
       rest: null,
 
       startRoutine: (routineId, opts) => {
@@ -774,18 +785,11 @@ export const useStore = create<State>()(
 
       deleteWorkout: (id) => set({ workouts: get().workouts.filter((w) => w.id !== id) }),
 
-      logBody: (entry) => {
-        const others = get().body.filter((b) => b.date !== entry.date);
-        const existing = get().body.find((b) => b.date === entry.date);
-        const merged: BodyEntry = {
-          date: entry.date,
-          weight: entry.weight ?? existing?.weight,
-          waist: entry.waist ?? existing?.waist,
-        };
-        set({ body: [...others, merged].sort((a, b) => (a.date < b.date ? -1 : 1)) });
+      logDay: (date, patch) => {
+        if (isISODate(date)) set({ dayLogs: withDay(get().dayLogs, date, patch) });
       },
 
-      deleteBody: (date) => set({ body: get().body.filter((b) => b.date !== date) }),
+      deleteDay: (date) => set({ dayLogs: get().dayLogs.filter((d) => d.date !== date) }),
 
       updateSettings: (patch) => {
         const { settings, planState } = get();
@@ -903,7 +907,7 @@ export const useStore = create<State>()(
 
       exportData: () => {
         // Sport sessions travel inside `workouts`. Sessions in progress (gym or sport) are never exported.
-        const { settings, workouts, body, plans, activePlanId, planState, customExercises } = get();
+        const { settings, workouts, dayLogs, plans, activePlanId, planState, customExercises } = get();
         const data: ExportData = {
           app: 'court-ready',
           version: DATA_VERSION,
@@ -911,7 +915,8 @@ export const useStore = create<State>()(
           customExercises,
           settings,
           workouts,
-          body,
+          dayLogs,
+          body: bodyEntries(dayLogs),
           plans,
           activePlanId,
           planState,
@@ -922,7 +927,7 @@ export const useStore = create<State>()(
       importData: (json) => {
         try {
           const data = JSON.parse(json) as Partial<ExportData>;
-          if (data.app !== 'court-ready' || !Array.isArray(data.workouts) || !Array.isArray(data.body)) {
+          if (data.app !== 'court-ready' || !Array.isArray(data.workouts) || !(Array.isArray(data.dayLogs) || Array.isArray(data.body))) {
             return { ok: false, error: 'This doesn’t look like a Hybrid backup.' };
           }
           const version = typeof data.version === 'number' ? data.version : 1;
@@ -937,13 +942,14 @@ export const useStore = create<State>()(
               settings: data.settings,
               workouts: data.workouts,
               body: data.body,
+              dayLogs: data.dayLogs,
               plans: data.plans,
               customExercises: data.customExercises,
               activePlanId: data.activePlanId,
               planState: data.planState,
             },
             version,
-          ) as unknown as Pick<Saved, 'settings' | 'workouts' | 'body'> & {
+          ) as unknown as Pick<Saved, 'settings' | 'workouts' | 'dayLogs' | 'body'> & {
             plans?: unknown;
             customExercises?: unknown;
             activePlanId?: unknown;
@@ -966,6 +972,7 @@ export const useStore = create<State>()(
             ...defaultSettings(),
             ...current.settings,
             restByExercise: readRestByExercise(current.settings?.restByExercise),
+            mealPresets: readMealPresets(current.settings?.mealPresets),
             lastExportAt: Number.isFinite(exportedAt) ? exportedAt : null,
           };
           // Broken plan data never refuses a file: it is made usable, and the workouts import.
@@ -982,7 +989,7 @@ export const useStore = create<State>()(
             workouts: workouts.sort((a, b) => b.startedAt - a.startedAt),
             customExercises,
             planDraft: null,
-            body: current.body,
+            dayLogs: savedDays(current),
             ...planData,
           });
           return { ok: true, workouts: current.workouts.length };
@@ -995,20 +1002,21 @@ export const useStore = create<State>()(
         const copy = await readSafetyCopy();
         if (!copy) return { ok: false, error: 'There is no earlier copy on this phone.' };
         const saved = migrate(copy.state, copy.version) as unknown as Partial<Saved>;
-        if (!Array.isArray(saved.workouts) || !Array.isArray(saved.body)) {
+        if (!Array.isArray(saved.workouts) || !(Array.isArray(saved.dayLogs) || Array.isArray(saved.body))) {
           return { ok: false, error: 'The earlier copy can’t be read.' };
         }
         const settings: Settings = {
           ...defaultSettings(),
           ...saved.settings,
           restByExercise: readRestByExercise(saved.settings?.restByExercise),
+          mealPresets: readMealPresets(saved.settings?.mealPresets),
         };
         // The plans as the upgrade made them from that copy: no plan change made since survives.
         const planData = normalizePlanData(saved, settings.programStart, todayISO());
         set({
           settings: syncProgramStart(settings, planData.planState),
           workouts: saved.workouts,
-          body: saved.body,
+          dayLogs: savedDays(saved),
           customExercises: readCustomExercises(saved.customExercises),
           planDraft: null,
           active: saved.active ?? null,
@@ -1029,7 +1037,7 @@ export const useStore = create<State>()(
           warmupChecked: [],
           cooldownChecked: [],
           activeSport: null,
-          body: [],
+          dayLogs: [],
           rest: null,
         }),
     }),
@@ -1046,10 +1054,12 @@ export const useStore = create<State>()(
       // saved plan data is made usable (see normalizePlanData), and the old programStart follows
       // Court-Ready's start. A sport session in progress this app can't carry on with is dropped.
       merge: (persisted, current) => {
-        const saved = (persisted ?? {}) as Partial<Saved>;
+        // `body` is only written: what the app knows about a day is in dayLogs.
+        const { body, ...saved } = (persisted ?? {}) as Partial<Saved>;
         const isSaved = persisted != null && typeof persisted === 'object';
         const merged = { ...current.settings, ...saved.settings };
         merged.restByExercise = readRestByExercise(merged.restByExercise);
+        merged.mealPresets = readMealPresets(merged.mealPresets);
         const planData = isSaved ? normalizePlanData(saved, merged.programStart, todayISO()) : pickPlanData(current);
         const settings = syncProgramStart(merged, planData.planState);
         const sport = isSaved
@@ -1061,7 +1071,8 @@ export const useStore = create<State>()(
         const customExercises = isSaved ? readCustomExercises(saved.customExercises) : current.customExercises;
         const draft = isSaved ? saved.planDraft : current.planDraft;
         const planDraft = isPlanShaped(draft) ? draft : null;
-        return { ...current, ...saved, settings, ...planData, ...sport, customExercises, planDraft };
+        const dayLogs = isSaved ? savedDays({ dayLogs: saved.dayLogs, body }) : current.dayLogs;
+        return { ...current, ...saved, settings, ...planData, ...sport, customExercises, planDraft, dayLogs };
       },
       partialize: (s): Saved => ({
         settings: s.settings,
@@ -1070,7 +1081,8 @@ export const useStore = create<State>()(
         warmupChecked: s.warmupChecked,
         cooldownChecked: s.cooldownChecked,
         activeSport: s.activeSport,
-        body: s.body,
+        dayLogs: s.dayLogs,
+        body: bodyEntries(s.dayLogs),
         rest: s.rest,
         plans: s.plans,
         planDraft: s.planDraft,

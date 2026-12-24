@@ -1,7 +1,7 @@
 import { parseISODate } from '@/lib/dates';
 import { formatDate, formatDateLong, plural } from '@/lib/format';
 import { planPosition } from '@/lib/plans';
-import type { BodyEntry, Plan, PlanState, Workout } from '@/lib/types';
+import type { BodyEntry, DayLog, Plan, PlanState, Workout } from '@/lib/types';
 
 type SavedSet = Workout['exercises'][number]['sets'][number];
 
@@ -20,7 +20,7 @@ export interface DataSummary {
   workouts: number;
   /** Ticked normal sets with reps across them; warm-ups don't count. The rule is fixed in countsAsSet. */
   sets: number;
-  /** Body entries that have a weight (an entry can hold only a waist). */
+  /** Days that have a weight (a day can hold other values only). */
   weighIns: number;
   /** Start time of the most recent finished workout; null if there is none. */
   lastWorkoutAt: number | null;
@@ -66,6 +66,16 @@ export function summaryLines(s: DataSummary): string[] {
 export function sportSummaryLine(data: { workouts: readonly Workout[] }): string {
   const count = data.workouts.filter((w) => w.finishedAt && w.kind === 'sport').length;
   return count === 0 ? '' : `of which ${plural(count, 'sport session')}`;
+}
+
+/**
+ * One more line for Settings → Your data, about the daily check-in beyond the weigh-ins:
+ * `12 days with sleep, food or steps`; empty when there are none, so an update that brings the
+ * check-in changes nothing here.
+ */
+export function dayLogSummaryLine(dayLogs: readonly DayLog[]): string {
+  const days = dayLogs.filter((d) => [d.sleepMin, d.rested, d.kcal, d.proteinG, d.steps].some((v) => v !== undefined)).length;
+  return days === 0 ? '' : `${plural(days, 'day')} with sleep, food or steps`;
 }
 
 /**

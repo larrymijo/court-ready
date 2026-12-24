@@ -1,7 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
 import { EXERCISE_BY_ID } from '@/data/exercises';
-import { weeklyAdvice, weeklyAverages } from '@/lib/body';
+import { weeklyAdvice } from '@/lib/body';
 import { daysBetween, mondayOfISO } from '@/lib/dates';
+import { weightRate } from '@/lib/dayLog';
 import {
   formatChange,
   formatClock,
@@ -81,37 +82,40 @@ describe('stats', () => {
   });
 });
 
-describe('body', () => {
+describe('the weekly check-in of the food plan', () => {
   const entries = [
     { date: '2026-10-05', weight: 80, waist: 92 },
     { date: '2026-10-07', weight: 79.6 },
     { date: '2026-10-12', weight: 79.2 },
     { date: '2026-10-14', weight: 78.8, waist: 91 },
   ];
+  /** Two weigh-ins a week apart. */
+  const two = (before: number, now: number) => [{ date: '2026-10-05', weight: before }, { date: '2026-10-12', weight: now }];
 
-  it('averages by Monday-start week', () => {
-    const weeks = weeklyAverages(entries);
-    expect(weeks.map((x) => x.weekStart)).toEqual(['2026-10-05', '2026-10-12']);
-    expect(weeks[0].weight).toBeCloseTo(79.8);
-    expect(weeks[1].weight).toBeCloseTo(79.0);
-  });
-
-  it('says “perfect” for a 0.5–1 kg weekly drop', () => {
-    expect(weeklyAdvice(entries)).toMatchObject({ tone: 'ok', detail: 'Perfect: change nothing.' });
+  it('says “perfect” for a 0.5–1 kg weekly drop, with the number of the weekly rate', () => {
+    const advice = weeklyAdvice(entries, '2026-10-14');
+    expect(advice).toMatchObject({ tone: 'ok', title: 'Down 0.8 kg in a week', detail: 'Perfect: change nothing.' });
+    expect(advice!.change).toBeCloseTo(weightRate(entries, '2026-10-14')!.kg);
   });
 
   it('flags fast loss and stalls', () => {
-    expect(weeklyAdvice([{ date: '2026-10-05', weight: 80 }, { date: '2026-10-12', weight: 78.5 }])?.tone).toBe('warn');
-    expect(weeklyAdvice([{ date: '2026-10-05', weight: 80 }, { date: '2026-10-12', weight: 80 }])?.title).toContain('Down only');
-    expect(weeklyAdvice([{ date: '2026-10-05', weight: 80 }])).toBeNull();
+    expect(weeklyAdvice(two(80, 78.5), '2026-10-12')?.tone).toBe('warn');
+    expect(weeklyAdvice(two(80, 80), '2026-10-12')).toMatchObject({ tone: 'warn', title: 'Same weight as a week ago' });
+    expect(weeklyAdvice(two(80, 80.4), '2026-10-12')?.title).toBe('Up 0.4 kg in a week');
   });
 
-  it('praises a smaller waist at the same weight', () => {
-    const advice = weeklyAdvice([
-      { date: '2026-10-05', weight: 80, waist: 92 },
-      { date: '2026-10-12', weight: 80, waist: 91 },
-    ]);
-    expect(advice?.title).toBe('Same weight, smaller waist');
+  it('says nothing without a weigh-in in each of the last two weeks', () => {
+    expect(weeklyAdvice([{ date: '2026-10-05', weight: 80 }], '2026-10-05')).toBeNull();
+    expect(weeklyAdvice(entries, '2026-10-25')).toBeNull();
+  });
+
+  it('praises a smaller waist at the same weight, on the two-week rhythm the guide asks for', () => {
+    const steady = ['2026-10-01', '2026-10-08', '2026-10-14'].map((date) => ({ date, weight: 80 }));
+    const waist = (first: number, second: number) => [{ date: '2026-09-30', waist: first }, ...steady.slice(0, 2), { ...steady[2], waist: second }];
+    expect(weeklyAdvice(waist(92, 91), '2026-10-14')?.title).toBe('Same weight, smaller waist');
+    expect(weeklyAdvice(waist(92, 92), '2026-10-14')?.tone).toBe('warn');
+    // A waist from long ago is no news.
+    expect(weeklyAdvice([{ date: '2026-08-01', waist: 95 }, { date: '2026-09-01', waist: 91 }, ...steady], '2026-10-14')?.tone).toBe('warn');
   });
 });
 
@@ -149,8 +153,8 @@ describe('dates and format', () => {
   });
 });
 
-describe('weekly check-in with a part week', () => {
-  it('compares the two weeks before when the current week has fewer than 3 weigh-ins', () => {
+describe('weekly check-in at the start of a week', () => {
+  it('is not thrown off by one heavy morning', () => {
     const advice = weeklyAdvice([
       { date: '2026-09-28', weight: 80 },
       { date: '2026-09-30', weight: 80 },
@@ -159,7 +163,7 @@ describe('weekly check-in with a part week', () => {
       { date: '2026-10-07', weight: 79.3 },
       { date: '2026-10-09', weight: 79.3 },
       { date: '2026-10-12', weight: 79.9 },
-    ]);
-    expect(advice).toMatchObject({ title: 'Down 0.7 kg last week', detail: 'Perfect: change nothing.' });
+    ], '2026-10-12');
+    expect(advice).toMatchObject({ tone: 'ok', title: 'Down 0.3 kg in a week' });
   });
 });

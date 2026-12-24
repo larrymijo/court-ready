@@ -1,10 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ChooseWorkoutSheet } from '@/components/plan/ChooseWorkoutSheet';
-import { NumInput } from '@/components/NumInput';
+import { DayLogTiles } from '@/components/today/DayLogTiles';
 import { logPastSession, SportMark, SportPrepLinks, SportSessionCard, startPlannedSport } from '@/components/today/SportSessionCard';
 import { TabScreen } from '@/components/TabScreen';
 import {
@@ -30,13 +30,13 @@ import { DAY_LONG } from '@/data/schedule';
 import { backupStatus, daysAgoText } from '@/lib/backupStatus';
 import { mondayOfISO, todayISO, weekdayIndex } from '@/lib/dates';
 import { exportBackup } from '@/lib/exportBackup';
-import { formatDuration, formatElapsed, formatKg, formatShortDate, formatVolume, plural } from '@/lib/format';
+import { formatDuration, formatElapsed, formatShortDate, formatVolume, plural } from '@/lib/format';
 import { prescribeItem, recordKind } from '@/lib/plans';
 import {
+  dayTargets,
   gameModeHint,
   gameModeHintText,
   offDayTitle,
-  planTargetTiles,
   planWeekView,
   positionText,
   type ChooseSportItem,
@@ -56,8 +56,7 @@ export default function TodayScreen() {
   const settings = useStore((s) => s.settings);
   const workouts = useStore((s) => s.workouts);
   const active = useStore((s) => s.active);
-  const body = useStore((s) => s.body);
-  const logBody = useStore((s) => s.logBody);
+  const dayLogs = useStore((s) => s.dayLogs);
   const plans = useStore((s) => s.plans);
   const activePlanId = useStore((s) => s.activePlanId);
   const planState = useStore((s) => s.planState);
@@ -73,7 +72,6 @@ export default function TodayScreen() {
   const week = weekSummary(workouts, monday);
   const [gameMode, setGameMode] = useState(false);
   const [picking, setPicking] = useState(false);
-  const todayWeight = body.find((b) => b.date === today)?.weight ?? null;
   const backup = backupStatus(workouts, settings.lastExportAt, now);
 
   if (!plan || !weekView || !day) return null;
@@ -84,9 +82,6 @@ export default function TodayScreen() {
   const hasRequiredGym = gymToday.some((s) => !s.optional);
   const gymCards = hasRequiredGym ? gymToday : [];
   const sportToday = day.sessions.filter((s) => s.kind === 'sport');
-  const sportDay = sportToday.some((s) => !s.optional);
-  const targets = planTargetTiles(plan, sportDay);
-  const hasFood = !!plan.articles?.includes('food');
   const gameHint = gameModeHint(plan, today);
 
   const startFromPicker = (planId: string, workoutId: string) => {
@@ -160,51 +155,18 @@ export default function TodayScreen() {
         ? sportToday.map((s) => <SportSessionCard key={`${s.kind}-${s.id}`} plan={plan} session={s} />)
         : null}
 
+      <SectionTitle
+        title="Today’s log"
+        right={<Button variant="ghost" title="Check in" onPress={() => router.push('/check-in')} style={styles.checkIn} />}
+      />
+      <DayLogTiles log={dayLogs.find((d) => d.date === today)} targets={dayTargets(plan, workouts, today)} />
+
       <SectionTitle title="This week" right={week.sessions > 0 ? <Txt v="small">{plural(week.sessions, 'session')}</Txt> : undefined} />
       <Row gap={S.sm} align="stretch">
         <StatTile label="Hard sets" value={String(week.sets)} />
         <StatTile label="Volume" value={formatVolume(week.volume)} />
         <StatTile label="Time" value={formatDuration(week.minutes * 60_000)} />
       </Row>
-
-      {targets.length > 0 ? (
-        <>
-          <SectionTitle title="Daily targets" right={hasFood ? <Txt v="caption">20-day food plan</Txt> : undefined} />
-          <Row gap={S.sm} align="stretch">
-            {targets.map((t) => (
-              <StatTile
-                key={t.key}
-                label={t.label}
-                value={t.value}
-                caption={t.caption}
-                onPress={hasFood ? () => router.push('/guide/food') : undefined}
-              />
-            ))}
-          </Row>
-        </>
-      ) : null}
-
-      <Card>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Txt v="h2">Morning weigh-in</Txt>
-          <Button
-            variant="ghost"
-            title="History"
-            iconRight="chevron-forward"
-            style={{ marginVertical: -S.md, marginRight: -S.md }}
-            onPress={() => router.push('/progress')}
-          />
-        </Row>
-        {todayWeight != null ? (
-          <Row gap={S.md}>
-            <Check done size={24} />
-            <Txt>Logged {formatKg(todayWeight)} kg today</Txt>
-          </Row>
-        ) : (
-          <QuickWeigh onSave={(kg) => logBody({ date: today, weight: kg })} />
-        )}
-        <Txt v="caption">After the toilet, before eating. The weekly average is what counts.</Txt>
-      </Card>
 
       {backup.remind ? (
         <Card>
@@ -443,14 +405,7 @@ function OffDayCard({ plan, day, onTrainAnyway }: { plan: Plan; day: WeekDayView
   );
 }
 
-function QuickWeigh({ onSave }: { onSave: (kg: number) => void }) {
-  const [kg, setKg] = useState<number | null>(null);
-  return (
-    <Row gap={S.sm}>
-      <View style={{ flex: 1 }}>
-        <NumInput value={kg} onChange={setKg} placeholder="kg" size="large" accessibilityLabel="Bodyweight in kg" />
-      </View>
-      <Button variant="secondary" title="Save" disabled={kg == null || kg < 30 || kg > 250} onPress={() => kg != null && onSave(kg)} />
-    </Row>
-  );
-}
+const styles = StyleSheet.create({
+  // A 44 px target that doesn't make the title row taller.
+  checkIn: { marginVertical: -14, marginRight: -14 },
+});

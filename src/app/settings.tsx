@@ -7,7 +7,7 @@ import { Button, Card, Divider, Row, Screen, SectionTitle, ToggleRow, Txt, field
 import { canPickBackupFile, pickBackupFile } from '@/lib/backup';
 import { backupStatus, daysAgoText } from '@/lib/backupStatus';
 import { IS_BETA } from '@/lib/channel';
-import { planSummaryLine, sportSummaryLine, summarizeData, summaryLines } from '@/lib/dataSummary';
+import { dayLogSummaryLine, planSummaryLine, sportSummaryLine, summarizeData, summaryLines } from '@/lib/dataSummary';
 import { todayISO } from '@/lib/dates';
 import { exportBackup } from '@/lib/exportBackup';
 import { formatDataSize, formatDateLong, plural } from '@/lib/format';
@@ -40,12 +40,12 @@ export default function SettingsScreen() {
   const restoreSafetyCopy = useStore((s) => s.restoreSafetyCopy);
   const resetAll = useStore((s) => s.resetAll);
   const workouts = useStore((s) => s.workouts);
-  const body = useStore((s) => s.body);
+  const dayLogs = useStore((s) => s.dayLogs);
   const customExercises = useStore((s) => s.customExercises);
   const plans = useStore((s) => s.plans);
   const activePlanId = useStore((s) => s.activePlanId);
   const planState = useStore((s) => s.planState);
-  const summary = useMemo(() => summarizeData(workouts, body), [workouts, body]);
+  const summary = useMemo(() => summarizeData(workouts, dayLogs), [workouts, dayLogs]);
   const [iconOpen, setIconOpen] = useState(false);
   const [importText, setImportText] = useState('');
   const [savedBytes, setSavedBytes] = useState<number | null>(null);
@@ -56,6 +56,7 @@ export default function SettingsScreen() {
   const dataLines = [
     ...summaryLines(summary),
     sportSummaryLine({ workouts }),
+    dayLogSummaryLine(dayLogs),
     planSummaryLine({ plans, activePlanId, planState }, today),
     customCount > 0 ? plural(customCount, 'custom exercise') : '',
   ].filter(Boolean);
@@ -74,12 +75,12 @@ export default function SettingsScreen() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [workouts.length, settings, customExercises]);
+  }, [workouts.length, dayLogs, settings, customExercises]);
 
   const onRestoreCopy = async () => {
     const ok = await confirm(
       'Go back to the earlier copy?',
-      'This replaces your workouts, weigh-ins, plans, custom exercises and settings with the copy from before the update. Anything logged since then is lost, so export a backup first.' + draftLossWarning(),
+      'This replaces your workouts, daily check-ins, plans, custom exercises and settings with the copy from before the update. Anything logged since then is lost, so export a backup first.' + draftLossWarning(),
       'Go back',
       true,
     );
@@ -92,7 +93,7 @@ export default function SettingsScreen() {
   const runImport = async (text: string) => {
     const ok = await confirm(
       'Import data?',
-      'This replaces your current workouts, weigh-ins, plans, custom exercises and settings.' + draftLossWarning(),
+      'This replaces your current workouts, daily check-ins, plans, custom exercises and settings.' + draftLossWarning(),
       'Import',
       true,
     );
@@ -118,7 +119,7 @@ export default function SettingsScreen() {
   const onReset = async () => {
     const ok = await confirm(
       'Delete everything?',
-      `Your ${plural(workouts.length, 'workout')}, weigh-ins and custom exercises will be deleted. Plans and settings will reset to their defaults. Export first if you want a backup.${draftLossWarning()}`,
+      `Your ${plural(workouts.length, 'workout')}, daily check-ins and custom exercises will be deleted. Plans and settings will reset to their defaults. Export first if you want a backup.${draftLossWarning()}`,
       'Delete all',
       true,
     );

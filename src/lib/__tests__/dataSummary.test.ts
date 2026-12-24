@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { examplePlans } from '@/data/plan-templates';
-import { planSummaryLine, sportSummaryLine, summarizeData, summaryLines } from '@/lib/dataSummary';
+import { dayLogSummaryLine, planSummaryLine, sportSummaryLine, summarizeData, summaryLines } from '@/lib/dataSummary';
 import type { BodyEntry, Workout, WorkoutSet } from '@/lib/types';
 import { migrate } from '@/store/migrations';
 
@@ -153,5 +153,14 @@ describe('sportSummaryLine', () => {
   it('leaves the summary as it was: sport sessions count as workouts and add no sets', () => {
     const withSport = summarizeData([...workouts, sport('s1')], body);
     expect(withSport).toEqual({ ...summarizeData(workouts, body), workouts: 4 });
+  });
+});
+
+describe('dayLogSummaryLine', () => {
+  it('counts days with more than a weigh-in, and says nothing without them', () => {
+    expect(dayLogSummaryLine([])).toBe('');
+    expect(dayLogSummaryLine(body)).toBe('');
+    expect(dayLogSummaryLine([...body, { date: '2026-11-04', kcal: 0 }])).toBe('1 day with sleep, food or steps');
+    expect(dayLogSummaryLine([{ date: '2026-11-04', weight: 80, rested: 3 }, { date: '2026-11-05', steps: 9000 }])).toBe('2 days with sleep, food or steps');
   });
 });

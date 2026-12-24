@@ -24,8 +24,8 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 
-/** The three rest settings version 7 adds. Everything else must come through as it was. */
-const REST_SETTINGS = { restSound: true, restFullScreen: true, restByExercise: {} };
+/** The settings versions 7 and 8 add. Everything else must come through as it was. */
+const NEW_SETTINGS = { restSound: true, restFullScreen: true, restByExercise: {}, mealPresets: [] };
 
 type File = { settings: { programStart: string }; workouts: unknown[]; body: unknown[]; exportedAt: string };
 
@@ -96,12 +96,12 @@ describe.each(FILES)('made-up %s data', (_name, fileJson, version) => {
 
     it('keeps every workout, set, record and weigh-in, and the same summary', () => {
       const s = useStore.getState();
-      expect(numbers(s.workouts, s.body)).toEqual(numbers(workouts, body));
+      expect(numbers(s.workouts, s.dayLogs)).toEqual(numbers(workouts, body));
     });
 
     it('links the Court-Ready workouts and changes nothing else', () => {
       expectLinked(workouts, useStore.getState().workouts);
-      expect(useStore.getState().body).toEqual(body);
+      expect(useStore.getState().dayLogs).toEqual(body);
     });
 
     it('makes Court-Ready the active plan with the 12-week start', () => {
@@ -132,7 +132,7 @@ describe.each(FILES)('made-up %s data', (_name, fileJson, version) => {
 
     it('keeps every workout, set, record and weigh-in, and the same summary', () => {
       const s = useStore.getState();
-      expect(numbers(s.workouts, s.body)).toEqual(numbers(workouts, body));
+      expect(numbers(s.workouts, s.dayLogs)).toEqual(numbers(workouts, body));
     });
 
     it('links the Court-Ready workouts and the one in progress, and changes nothing else', () => {
@@ -140,7 +140,7 @@ describe.each(FILES)('made-up %s data', (_name, fileJson, version) => {
       expectLinked(workouts, s.workouts);
       expectLinked([activeWorkout as Workout], [s.active!]);
       expect(s.warmupChecked).toEqual([0, 2]);
-      expect(s.body).toEqual(body);
+      expect(s.dayLogs).toEqual(body);
     });
 
     it('makes Court-Ready the active plan, keeps the week, and saves it all at version 3', async () => {
@@ -181,7 +181,7 @@ describe('"Go back to that copy" after the upgrade from version 2', () => {
     const s = useStore.getState();
     // Changes made after the update.
     s.deleteWorkout(exportV2.workouts[0].id);
-    s.logBody({ date: '2026-11-13', weight: 77 });
+    s.logDay('2026-11-13', { weight: 77, kcal: 2100 });
     s.updateSettings({ vibrate: true, programStart: '2026-11-02' });
     s.setPlanStart('muscle-mass', '2026-11-09');
     s.discardWorkout();
@@ -193,8 +193,8 @@ describe('"Go back to that copy" after the upgrade from version 2', () => {
     expect(await useStore.getState().restoreSafetyCopy()).toEqual({ ok: true, workouts: exportV2.workouts.length });
     const after = useStore.getState();
     expect(after.workouts).toEqual((exportV2.workouts as Workout[]).map(expectedAfter));
-    expect(after.body).toEqual(exportV2.body);
-    expect(after.settings).toEqual({ ...exportV2.settings, ...REST_SETTINGS });
+    expect(after.dayLogs).toEqual(exportV2.body);
+    expect(after.settings).toEqual({ ...exportV2.settings, ...NEW_SETTINGS });
     expect(after.active).toEqual(expectedAfter(activeWorkout as Workout));
     expect(after.warmupChecked).toEqual([1]);
     expect(after.plans).toEqual(examplePlans());
@@ -226,7 +226,7 @@ describe('a version 3 backup', () => {
     expect(s.planState).toEqual(exportV3.planState);
     const out = JSON.parse(s.exportData());
     expect(out.exportedAt).not.toBe(exportV3.exportedAt);
-    expect({ ...out, exportedAt: exportV3.exportedAt }).toEqual({ ...exportV3, version: DATA_VERSION, settings: { ...exportV3.settings, ...REST_SETTINGS }, customExercises: [] });
+    expect({ ...out, exportedAt: exportV3.exportedAt }).toEqual({ ...exportV3, version: DATA_VERSION, settings: { ...exportV3.settings, ...NEW_SETTINGS }, customExercises: [], dayLogs: exportV3.body });
   });
 
   it('does not reach the templates when the imported plans change', () => {
@@ -252,7 +252,7 @@ describe('a version 3 backup', () => {
     const s = useStore.getState();
     expect(s.planState).toEqual(exportV3.planState);
     expect(s.settings.programStart).toBe(exportV3.planState['court-ready'].start);
-    expect(s.settings).toEqual({ ...edited.settings, programStart: '2026-10-12', lastExportAt: Date.parse(exportV3.exportedAt), ...REST_SETTINGS });
+    expect(s.settings).toEqual({ ...edited.settings, programStart: '2026-10-12', lastExportAt: Date.parse(exportV3.exportedAt), ...NEW_SETTINGS });
   });
 
   it('leaves the old programStart as the file has it when Court-Ready has no state', () => {
@@ -285,7 +285,7 @@ describe('a version 3 backup', () => {
     const s = useStore.getState();
     expect(s.activePlanId).toBe('muscle-mass');
     expect(s.planState).toEqual(exportV3.planState);
-    expect(s.settings).toEqual({ ...saved.settings, programStart: '2026-10-12', ...REST_SETTINGS });
+    expect(s.settings).toEqual({ ...saved.settings, programStart: '2026-10-12', ...NEW_SETTINGS });
     expect(s.workouts).toEqual(exportV3.workouts);
   });
 

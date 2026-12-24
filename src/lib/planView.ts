@@ -624,37 +624,37 @@ export function positionText(plan: Plan, pos: PlanPosition): PositionText {
   };
 }
 
-export interface TargetTile {
-  key: 'kcal' | 'protein' | 'steps';
-  label: string;
-  value: string;
-  caption: string;
+/** What a day aims for. A number the plan has no target for is absent. */
+export interface DayTargets {
+  kcal?: number;
+  proteinG?: number;
+  steps?: number;
+  /** The calories are the plan's lower number for a rest day. */
+  restDay: boolean;
+  /** The steps are the plan's lower number for a day with sport. */
+  sportDay: boolean;
 }
 
-/** Today's daily targets from the plan; empty when the plan has none. `sportDay`: a required sport session today. */
-export function planTargetTiles(plan: Plan, sportDay: boolean): TargetTile[] {
-  const t = plan.targets;
-  if (!t) return [];
-  const out: TargetTile[] = [];
-  const num = (n: number) => n.toLocaleString('en-US');
-  if (t.kcal != null) {
-    out.push({
-      key: 'kcal',
-      label: 'Calories',
-      value: num(t.kcal),
-      caption: t.kcalRestDay != null ? `${num(t.kcalRestDay)} rest day` : 'every day',
-    });
-  }
-  if (t.proteinG != null) out.push({ key: 'protein', label: 'Protein', value: `${t.proteinG} g`, caption: 'every day' });
-  if (t.steps != null) {
-    out.push({
-      key: 'steps',
-      label: 'Steps',
-      value: `${t.steps / 1000}k`,
-      caption: sportDay && t.stepsSportDay != null ? `${t.stepsSportDay / 1000}k ok today` : 'every day',
-    });
-  }
-  return out;
+/**
+ * The plan's daily targets on one day. A day counts as a sport day with a required sport session in
+ * the plan, or a sport session done; as a rest day without a required session and nothing done.
+ */
+export function dayTargets(plan: Plan | undefined, workouts: readonly Workout[], date: string): DayTargets {
+  const t = plan?.targets;
+  if (!plan || !t) return { restDay: false, sportDay: false };
+  const planned = daySessions(plan, weekdayIndex(parseISODate(date))).filter((s) => !s.optional);
+  const done = workouts.filter((w) => w.finishedAt && isoFromTimestamp(w.startedAt) === date);
+  const sportDay = t.stepsSportDay != null && (planned.some((s) => s.kind === 'sport') || done.some((w) => recordKind(w) === 'sport'));
+  const restDay = t.kcalRestDay != null && planned.length === 0 && done.length === 0;
+  const kcal = restDay ? t.kcalRestDay : t.kcal;
+  const steps = sportDay ? t.stepsSportDay : t.steps;
+  return {
+    ...(kcal != null ? { kcal } : {}),
+    ...(t.proteinG != null ? { proteinG: t.proteinG } : {}),
+    ...(steps != null ? { steps } : {}),
+    restDay,
+    sportDay,
+  };
 }
 
 /** The days a workout is planned on: "Monday", "Monday and Thursday", "Thursday" (empty if the week doesn't use it). */

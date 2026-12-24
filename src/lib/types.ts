@@ -334,11 +334,35 @@ export interface ActiveSport {
   draft: Partial<Pick<Workout, 'minutes' | 'effort' | 'match' | 'pain' | 'distanceKm' | 'note'>>;
 }
 
-export interface BodyEntry {
+/**
+ * One day of the daily check-in, from data version 8. A day holds only what was logged; a day without
+ * anything is not saved.
+ */
+export interface DayLog {
   /** YYYY-MM-DD */
   date: string;
+  /** Morning weight in kg. */
   weight?: number;
+  /** Waist in cm. */
   waist?: number;
+  kcal?: number;
+  proteinG?: number;
+  steps?: number;
+  /** Sleep of the night before this day, in minutes. */
+  sleepMin?: number;
+  /** How rested, 1 (not at all) to 5. */
+  rested?: 1 | 2 | 3 | 4 | 5;
+}
+
+/** What day logs were before data version 8. Still written next to them for one release. */
+export type BodyEntry = Pick<DayLog, 'date' | 'weight' | 'waist'>;
+
+/** A meal or snack of the owner's own: its numbers go into the day with one tap. */
+export interface MealPreset {
+  id: string;
+  name: string;
+  kcal?: number;
+  proteinG?: number;
 }
 
 export interface Settings {
@@ -352,6 +376,8 @@ export interface Settings {
   restFullScreen: boolean;
   /** Rest in seconds changed with −15 and +15, by exercise id. Used instead of the plan's. */
   restByExercise: Record<string, number>;
+  /** The owner's own meals, in the order they were saved. */
+  mealPresets: MealPreset[];
   keepAwake: boolean;
   /** When the last backup was exported (ms since 1970); null if never. */
   lastExportAt: number | null;

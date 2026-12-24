@@ -13,7 +13,7 @@
  */
 import { examplePlans } from '@/data/plan-templates';
 
-export const DATA_VERSION = 7;
+export const DATA_VERSION = 8;
 
 /** Data as it comes out of storage or a backup file: nothing about its shape is trusted. */
 export type SavedData = Record<string, unknown>;
@@ -80,6 +80,15 @@ const STEPS: Record<number, (data: SavedData) => SavedData> = {
   6: (data) => isObject(data.settings)
     ? { ...data, settings: { restSound: true, restFullScreen: true, restByExercise: {}, ...data.settings } }
     : data,
+
+  // Version 8: the daily check-in. The weigh-ins and waist values become day logs, one per date. `body`
+  // stays, and the store keeps writing it for one more release, so a rolled-back app still finds them.
+  // Settings gain the owner's own meals.
+  7: (data) => ({
+    ...data,
+    ...(data.dayLogs === undefined ? { dayLogs: Array.isArray(data.body) ? data.body : [] } : {}),
+    ...(isObject(data.settings) ? { settings: { mealPresets: [], ...data.settings } } : {}),
+  }),
 };
 
 /** True when the data was saved by a newer version of the app than this one. */

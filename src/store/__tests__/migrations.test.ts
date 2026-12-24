@@ -12,18 +12,20 @@ import { useStore } from '@/store/useStore';
 import activeWorkout from './fixtures/active-workout.json';
 import exportV1 from './fixtures/export-v1.json';
 import exportV2 from './fixtures/export-v2.json';
+import exportV3 from './fixtures/export-v3.json';
 import exportV4 from './fixtures/export-v4.json';
 import exportV5 from './fixtures/export-v5.json';
 import exportV6 from './fixtures/export-v6.json';
 import exportV7 from './fixtures/export-v7.json';
+import exportV8 from './fixtures/export-v8.json';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 
-/** The three rest settings version 7 adds. Everything else must come through as it was. */
-const REST_SETTINGS = { restSound: true, restFullScreen: true, restByExercise: {} };
+/** The settings versions 7 and 8 add. Everything else must come through as it was. */
+const NEW_SETTINGS = { restSound: true, restFullScreen: true, restByExercise: {}, mealPresets: [] };
 
 /** What version 1 of the app kept in the phone's storage. */
 const v1State = {
@@ -55,7 +57,7 @@ describe('migrate', () => {
   it('adds an empty custom catalog to version 4 backups and phone storage without changing prior data', () => {
     for (const old of [exportV4, { ...exportV4, active: activeWorkout, cooldownChecked: [0] }]) {
       const current = migrate(old, 4);
-      expect(current).toEqual({ ...old, settings: { ...old.settings, ...REST_SETTINGS }, customExercises: [], ...('active' in old ? { planDraft: null } : {}) });
+      expect(current).toEqual({ ...old, settings: { ...old.settings, ...NEW_SETTINGS }, customExercises: [], dayLogs: old.body, ...('active' in old ? { planDraft: null } : {}) });
       expect(current.workouts).toBe(old.workouts);
       expect(current.plans).toBe(old.plans);
       expect(migrate(current, 4)).toEqual(current);
@@ -66,8 +68,9 @@ describe('migrate', () => {
   it('brings version 1 data up to date and leaves the rest alone', () => {
     expect(migrate(v1State, 1)).toEqual({
       ...v1State,
-      settings: { ...exportV1.settings, lastExportAt: null, ...REST_SETTINGS },
+      settings: { ...exportV1.settings, lastExportAt: null, ...NEW_SETTINGS },
       customExercises: [],
+      dayLogs: exportV1.body,
       workouts: exportV1.workouts.map(linked),
       plans: examplePlans(),
       activePlanId: 'court-ready',
@@ -81,10 +84,11 @@ describe('migrate', () => {
   it('brings version 2 data up to date and leaves the rest alone', () => {
     expect(migrate(v2State, 2)).toEqual({
       ...v2State,
-      settings: { ...exportV2.settings, ...REST_SETTINGS },
+      settings: { ...exportV2.settings, ...NEW_SETTINGS },
       workouts: exportV2.workouts.map(linked),
       active: linked(activeWorkout),
       customExercises: [],
+      dayLogs: exportV2.body,
       plans: examplePlans(),
       activePlanId: 'court-ready',
       planState: { 'court-ready': { start: '2026-10-12' } },
@@ -125,10 +129,51 @@ describe('migrate', () => {
   });
 
   it('does not throw on unreadable data', () => {
-    const empty = { settings: { lastExportAt: null, ...REST_SETTINGS }, plans: examplePlans(), activePlanId: 'court-ready', planState: {}, customExercises: [] };
+    const empty = { settings: { lastExportAt: null, ...NEW_SETTINGS }, plans: examplePlans(), activePlanId: 'court-ready', planState: {}, customExercises: [], dayLogs: [] };
     expect(migrate(null, 1)).toEqual(empty);
     expect(migrate('nonsense', 1)).toEqual(empty);
-    expect(migrate([1, 2], 2)).toEqual({ plans: examplePlans(), activePlanId: 'court-ready', planState: {}, customExercises: [] });
+    expect(migrate([1, 2], 2)).toEqual({ plans: examplePlans(), activePlanId: 'court-ready', planState: {}, customExercises: [], dayLogs: [] });
+  });
+});
+
+describe('the step to version 8', () => {
+  it.each([
+    ['1', exportV1, 1],
+    ['2', exportV2, 2],
+    ['3', exportV3, 3],
+    ['4', exportV4, 4],
+    ['5', { ...exportV5, body: [{ date: '2026-11-18', weight: 72.5 }, { date: '2026-11-19', waist: 84 }] }, 5],
+    ['6', exportV6, 6],
+    ['7', exportV7, 7],
+  ])('turns every weigh-in and waist value of version %s into a day log with the same date and number', (_name, file, version) => {
+    const phone = { ...file, active: null, warmupChecked: [], rest: null };
+    for (const old of [file, phone]) {
+      const out = migrate(old, version);
+      expect(file.body.length).toBeGreaterThan(0);
+      expect(out.dayLogs).toEqual(file.body);
+      // The old field stays as it was for one release.
+      expect(out.body).toBe(file.body);
+      expect((out.settings as { mealPresets: unknown }).mealPresets).toEqual([]);
+      expect(migrate(out, version)).toEqual(out);
+      expect(migrate(out, DATA_VERSION)).toEqual(out);
+    }
+  });
+
+  it('changes nothing else in version 7 data', () => {
+    const out = migrate(exportV7, 7);
+    expect(out).toEqual({ ...exportV7, dayLogs: exportV7.body, settings: { ...exportV7.settings, mealPresets: [] } });
+    for (const key of ['workouts', 'plans', 'planState', 'customExercises'] as const) expect(out[key]).toBe(exportV7[key]);
+  });
+
+  it('keeps day logs and meals that are already there', () => {
+    expect(migrate(exportV8, 7)).toEqual(exportV8);
+    expect(migrate(exportV8, 1)).toMatchObject({ dayLogs: exportV8.dayLogs, settings: { mealPresets: exportV8.settings.mealPresets } });
+  });
+
+  it('leaves what it cannot read alone', () => {
+    for (const body of [undefined, null, 'x', { a: 1 }]) {
+      expect(migrate({ body, settings: 'x' }, 7)).toEqual({ body, settings: 'x', dayLogs: [] });
+    }
   });
 });
 
@@ -136,15 +181,16 @@ describe('the step to version 7', () => {
   it('adds the rest settings to a backup and to phone storage, and changes nothing else', () => {
     for (const old of [exportV6, { ...exportV6, active: activeWorkout, planDraft: null }]) {
       const out = migrate(old, 6);
-      expect(out).toEqual({ ...old, settings: { ...exportV6.settings, ...REST_SETTINGS } });
+      expect(out).toEqual({ ...old, settings: { ...exportV6.settings, ...NEW_SETTINGS }, dayLogs: exportV6.body });
       for (const key of ['workouts', 'plans', 'body', 'planState', 'customExercises'] as const) expect(out[key]).toBe(old[key]);
       expect(migrate(out, 6)).toEqual(out);
     }
   });
 
   it('keeps rest settings that are already there', () => {
-    expect(migrate(exportV7, 6)).toEqual(exportV7);
-    expect(migrate(exportV7, 7)).toEqual(exportV7);
+    const { restSound, restFullScreen, restByExercise } = exportV7.settings;
+    expect(migrate(exportV7, 6).settings).toMatchObject({ restSound, restFullScreen, restByExercise });
+    expect(migrate(exportV8, 6)).toEqual(exportV8);
   });
 
   it('leaves settings it cannot read alone', () => {
@@ -156,9 +202,9 @@ describe('the step to version 6', () => {
   it('adds an empty draft to v5 phone storage, never to a backup', () => {
     const saved = { ...exportV5, active: null };
     const upgraded = migrate(saved, 5);
-    expect(upgraded).toEqual({ ...saved, settings: { ...exportV5.settings, ...REST_SETTINGS }, planDraft: null });
+    expect(upgraded).toEqual({ ...saved, settings: { ...exportV5.settings, ...NEW_SETTINGS }, dayLogs: exportV5.body, planDraft: null });
     expect(migrate(upgraded, 5)).toEqual(upgraded);
-    expect(migrate(exportV5, 5)).toEqual({ ...exportV5, settings: { ...exportV5.settings, ...REST_SETTINGS } });
+    expect(migrate(exportV5, 5)).toEqual({ ...exportV5, settings: { ...exportV5.settings, ...NEW_SETTINGS }, dayLogs: exportV5.body });
     expect(migrate(exportV5, 5)).not.toHaveProperty('planDraft');
   });
 
@@ -265,9 +311,9 @@ describe('backup files', () => {
     expect(useStore.getState().importData(JSON.stringify(exportV1))).toEqual({ ok: true, workouts: 2 });
     const state = useStore.getState();
     expect(state.workouts).toEqual(exportV1.workouts.map(linked));
-    expect(state.body).toEqual(exportV1.body);
+    expect(state.dayLogs).toEqual(exportV1.body);
     // The phone holds what the file holds, so it counts as backed up when the file was made.
-    expect(state.settings).toEqual({ ...exportV1.settings, lastExportAt: Date.parse(exportV1.exportedAt), ...REST_SETTINGS });
+    expect(state.settings).toEqual({ ...exportV1.settings, lastExportAt: Date.parse(exportV1.exportedAt), ...NEW_SETTINGS });
     expect(state.plans).toEqual(examplePlans());
     expect(state.activePlanId).toBe('court-ready');
     expect(state.planState).toEqual({ 'court-ready': { start: '2026-10-12' } });
@@ -284,7 +330,7 @@ describe('backup files', () => {
     expect(useStore.getState().importData(file)).toEqual({ ok: true, workouts: 2 });
     const after = useStore.getState();
     expect(after.workouts).toEqual(before.workouts);
-    expect(after.body).toEqual(before.body);
+    expect(after.dayLogs).toEqual(before.dayLogs);
     expect({ ...after.settings, lastExportAt: null }).toEqual({ ...before.settings, lastExportAt: null });
     expect(after.plans).toEqual(before.plans);
     expect(after.activePlanId).toBe(before.activePlanId);
@@ -294,9 +340,9 @@ describe('backup files', () => {
   it('imports a v5 backup with the workouts, sets, weigh-ins, plans and custom exercises intact', () => {
     const file = { ...exportV5, body: [{ date: '2026-11-18', weight: 72.5 }] };
     expect(useStore.getState().importData(JSON.stringify(file))).toEqual({ ok: true, workouts: file.workouts.length });
-    const { workouts, body, plans, customExercises, planDraft } = useStore.getState();
-    expect({ workouts, body, plans, customExercises }).toEqual({
-      workouts: file.workouts, body: file.body, plans: file.plans, customExercises: file.customExercises,
+    const { workouts, dayLogs, plans, customExercises, planDraft } = useStore.getState();
+    expect({ workouts, dayLogs, plans, customExercises }).toEqual({
+      workouts: file.workouts, dayLogs: file.body, plans: file.plans, customExercises: file.customExercises,
     });
     expect(planDraft).toBeNull();
   });
@@ -307,7 +353,9 @@ describe('backup files', () => {
     state().beginPlanDraft();
     const json = state().exportData();
     const saved = JSON.parse(json);
-    expect({ ...saved, exportedAt: exportV6.exportedAt }).toEqual({ ...exportV6, version: DATA_VERSION, settings: { ...exportV6.settings, ...REST_SETTINGS } });
+    expect({ ...saved, exportedAt: exportV6.exportedAt }).toEqual({
+      ...exportV6, version: DATA_VERSION, settings: { ...exportV6.settings, ...NEW_SETTINGS }, dayLogs: exportV6.body,
+    });
     state().resetAll();
     expect(state().importData(json)).toEqual({ ok: true, workouts: exportV6.workouts.length });
     expect({ ...JSON.parse(state().exportData()), exportedAt: saved.exportedAt }).toEqual({
@@ -338,8 +386,8 @@ describe('data saved on the phone by version 1', () => {
   it('is upgraded when the app loads', async () => {
     const state = useStore.getState();
     expect(state.workouts).toEqual(exportV1.workouts.map(linked));
-    expect(state.body).toEqual(exportV1.body);
-    expect(state.settings).toEqual({ ...exportV1.settings, lastExportAt: null, ...REST_SETTINGS });
+    expect(state.dayLogs).toEqual(exportV1.body);
+    expect(state.settings).toEqual({ ...exportV1.settings, lastExportAt: null, ...NEW_SETTINGS });
 
     const saved = JSON.parse((await AsyncStorage.getItem('court-ready')) ?? '{}');
     expect(saved.version).toBe(DATA_VERSION);

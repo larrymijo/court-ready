@@ -625,7 +625,7 @@ export const ARTICLES: Article[] = [
       { t: 'h', text: 'Adjust once a week' },
       {
         t: 'p',
-        text: 'Log your morning weight in the Progress tab 3–7 times a week. The app compares weekly averages and tells you what to change:',
+        text: 'Log your morning weight in the daily check-in 3–7 times a week. The app compares the average of the last 7 days with the week before and tells you what to change (Progress → Body):',
       },
       {
         t: 'table',
@@ -680,8 +680,8 @@ export const ARTICLES: Article[] = [
       {
         t: 'bullets',
         items: [
-          '**Bodyweight:** weekly average of 3–7 morning weigh-ins (Progress tab).',
-          '**Waist:** every 2 weeks, in the morning, tape at belly-button height, relaxed.',
+          '**Bodyweight:** 7-day average of 3–7 morning weigh-ins a week (Progress → Body).',
+          '**Waist:** every 2 weeks, in the morning, tape at belly-button height, relaxed. The daily check-in asks for it when it’s time.',
           '**Photos:** every 4 weeks — same light, same poses (front, side, back).',
           '**Your log:** are your weights and reps going up? Each exercise page has a chart.',
         ],

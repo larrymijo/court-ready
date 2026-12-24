@@ -1,33 +1,7 @@
-import { mondayOfISO } from '@/lib/dates';
+import { addDaysISO } from '@/lib/dates';
+import { lastWith, weightRate } from '@/lib/dayLog';
 import { formatKg } from '@/lib/format';
-import type { BodyEntry } from '@/lib/types';
-
-export interface WeekAverage {
-  weekStart: string;
-  weight: number | null;
-  waist: number | null;
-  count: number;
-}
-
-function avg(xs: number[]): number | null {
-  return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
-}
-
-/** Weekly (Monday-start) averages of bodyweight and waist, oldest first. */
-export function weeklyAverages(entries: BodyEntry[]): WeekAverage[] {
-  const byWeek = new Map<string, BodyEntry[]>();
-  for (const e of entries) {
-    const k = mondayOfISO(e.date);
-    byWeek.set(k, [...(byWeek.get(k) ?? []), e]);
-  }
-  return [...byWeek.entries()]
-    .sort(([a], [b]) => (a < b ? -1 : 1))
-    .map(([weekStart, list]) => {
-      const weights = list.map((e) => e.weight).filter((w): w is number => w != null);
-      const waists = list.map((e) => e.waist).filter((w): w is number => w != null);
-      return { weekStart, weight: avg(weights), waist: avg(waists), count: weights.length };
-    });
-}
+import type { DayLog } from '@/lib/types';
 
 export interface Advice {
   tone: 'ok' | 'warn' | 'info';
@@ -36,46 +10,48 @@ export interface Advice {
   change: number;
 }
 
+/** A waist older than this says nothing about now. The guide asks for one every two weeks. */
+const WAIST_VALID_DAYS = 21;
+
+/** Whether the last waist is smaller than the one before it, on the guide's two-week rhythm. */
+function waistGoesDown(logs: readonly DayLog[], today: string): boolean {
+  const last = lastWith(logs, 'waist', today);
+  if (!last || last.date < addDaysISO(today, -WAIST_VALID_DAYS)) return false;
+  const before = lastWith(logs, 'waist', addDaysISO(last.date, -1));
+  return before !== undefined && last.waist! < before.waist!;
+}
+
 /**
- * The food plan's weekly check-in: compares weekly averages. A week with fewer than 3
- * weigh-ins is too noisy, so while the current week is still filling up we compare the
- * two weeks before it instead.
+ * The food plan's weekly check-in: what the change of the 7-day average against a week earlier
+ * means, and what to do. The same number as the weekly rate in Progress, Body. Null without a
+ * weigh-in in both weeks.
  */
-export function weeklyAdvice(entries: BodyEntry[]): Advice | null {
-  const weeks = weeklyAverages(entries).filter((w) => w.weight != null);
-  if (weeks.length < 2) return null;
-  let cur = weeks[weeks.length - 1];
-  let prev = weeks[weeks.length - 2];
-  let when = 'this week';
-  if (cur.count < 3 && weeks.length >= 3) {
-    cur = weeks[weeks.length - 2];
-    prev = weeks[weeks.length - 3];
-    when = 'last week';
-  }
-  const change = Math.round(((cur.weight as number) - (prev.weight as number)) * 10) / 10;
+export function weeklyAdvice(logs: readonly DayLog[], today: string): Advice | null {
+  const rate = weightRate(logs, today);
+  if (!rate) return null;
+  const change = Math.round(rate.kg * 10) / 10;
   const abs = formatKg(Math.abs(change));
-  const waistDown = cur.waist != null && prev.waist != null && cur.waist < prev.waist;
 
   if (change <= -1) {
     return {
       tone: 'warn',
-      title: `Down ${abs} kg ${when}`,
+      title: `Down ${abs} kg in a week`,
       detail: 'That’s fast. If you feel flat in games, add 150–200 kcal a day: an extra banana and a knäckebröd.',
       change,
     };
   }
   if (change <= -0.5) {
-    return { tone: 'ok', title: `Down ${abs} kg ${when}`, detail: 'Perfect: change nothing.', change };
+    return { tone: 'ok', title: `Down ${abs} kg in a week`, detail: 'Perfect: change nothing.', change };
   }
   if (change <= -0.3) {
     return {
       tone: 'ok',
-      title: `Down ${abs} kg ${when}`,
+      title: `Down ${abs} kg in a week`,
       detail: 'On track. Keep your steps up and keep going.',
       change,
     };
   }
-  if (waistDown) {
+  if (waistGoesDown(logs, today)) {
     return {
       tone: 'ok',
       title: 'Same weight, smaller waist',
@@ -85,7 +61,7 @@ export function weeklyAdvice(entries: BodyEntry[]): Advice | null {
   }
   return {
     tone: 'warn',
-    title: change > 0 ? `Up ${abs} kg ${when}` : `Down only ${abs} kg ${when}`,
+    title: change > 0 ? `Up ${abs} kg in a week` : change < 0 ? `Down only ${abs} kg in a week` : 'Same weight as a week ago',
     detail: 'Check your steps and weigh your food for a few days, then cut 150 kcal (drop the peanut butter and knäckebröd).',
     change,
   };

@@ -1,10 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import { readRestByExercise, restClock, restJustEnded } from '@/lib/rest';
-import { migrate } from '@/store/migrations';
 import { useStore } from '@/store/useStore';
 
-import exportV6 from './fixtures/export-v6.json';
 import exportV7 from './fixtures/export-v7.json';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -121,21 +119,8 @@ it('counts down, then up, and signals only at the end', () => {
   expect([99_999, 100_100, 104_000].map((t) => restJustEnded(rest, t))).toEqual([false, true, false]);
 });
 
-describe('the step to version 7', () => {
-  it('adds the rest settings and changes nothing else', () => {
-    const settings = { ...exportV6.settings, restSound: true, restFullScreen: true, restByExercise: {} };
-    const upgraded = migrate(exportV6, 6);
-    expect(upgraded).toEqual({ ...exportV6, settings });
-    expect(upgraded.workouts).toBe(exportV6.workouts);
-    expect(migrate(upgraded, 6)).toEqual(upgraded);
-  });
-
-  it('keeps rest settings that are there, and does not throw without settings', () => {
-    expect(migrate(exportV7, 6)).toEqual(exportV7);
-    expect(migrate({ workouts: [] }, 6)).toEqual({ workouts: [] });
-  });
-
-  it('goes out in a backup and comes back the same', () => {
+describe('the remembered rests', () => {
+  it('go out in a backup and come back the same', () => {
     expect(state().importData(JSON.stringify(exportV7))).toMatchObject({ ok: true });
     const out = JSON.parse(state().exportData());
     expect(out.settings.restByExercise).toEqual({ incline: 165 });
@@ -143,7 +128,7 @@ describe('the step to version 7', () => {
     expect(out.workouts).toEqual(exportV7.workouts);
   });
 
-  it('drops remembered rests that are not a length of time', () => {
+  it('are dropped when they are not a length of time', () => {
     expect(readRestByExercise({ a: 90, b: '90', c: -1, d: null, e: 99999 })).toEqual({ a: 90 });
     expect(readRestByExercise([1])).toEqual({});
   });

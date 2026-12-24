@@ -15,6 +15,7 @@ import exportV4 from './fixtures/export-v4.json';
 import exportV5 from './fixtures/export-v5.json';
 import exportV6 from './fixtures/export-v6.json';
 import exportV7 from './fixtures/export-v7.json';
+import exportV8 from './fixtures/export-v8.json';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -99,7 +100,8 @@ describe('backups made before the rename', () => {
     expect(exportV4.version).toBe(4);
     expect(exportV5.version).toBe(5);
     expect(exportV6.version).toBe(6);
-    expect(exportV7.version).toBe(DATA_VERSION);
+    expect(exportV7.version).toBe(7);
+    expect(exportV8.version).toBe(DATA_VERSION);
   });
 
   it.each([
@@ -109,7 +111,8 @@ describe('backups made before the rename', () => {
     ['version 4', exportV4],
     ['version 5', exportV5],
     ['version 6', exportV6],
-    ['the current version', exportV7],
+    ['version 7', exportV7],
+    ['the current version', exportV8],
   ])('imports a backup in the shape of %s', (_name, file) => {
     expect(useStore.getState().importData(JSON.stringify(file))).toEqual({ ok: true, workouts: file.workouts.length });
     const state = useStore.getState();
@@ -117,7 +120,7 @@ describe('backups made before the rename', () => {
     expect(state.workouts.reduce((n, w) => n + w.exercises.reduce((m, e) => m + e.sets.length, 0), 0)).toBe(
       countSets(file as Backup),
     );
-    expect(state.body).toHaveLength(file.body.length);
+    expect(state.dayLogs).toEqual('dayLogs' in file ? file.dayLogs : file.body);
   });
 });
 
