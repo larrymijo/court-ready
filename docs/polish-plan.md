@@ -2,7 +2,7 @@
 
 This is the Court-Ready polish plan (first written 9 Nov 2026), revised on 11 Nov 2026 for a broader direction: the app becomes **Hybrid**, one place for sport and gym training in the same weekly plan. The file keeps its name so existing links still work.
 
-**Status on 24 Dec 2026.** Phases 0 to 7 are live in Hybrid (phase 6 since 23 Dec, phase 7 since 24 Dec). Phase 8 is on beta since 24 Dec and waits for the owner's trial on the phone.
+**Status on 24 Dec 2026.** Phases 0 to 7 are live in Hybrid (phase 6 since 23 Dec, phase 7 since 24 Dec). Phase 8 is on beta since 24 Dec and waits for the owner's trial on the phone. Phase 9 is drawn on the canvas since 24 Dec and waits for the owner's OK.
 
 Design reference: [Court-Ready Monochrome canvas](https://claude.ai/artifact/2C6G8CAQJLNT8wrDwTv3LU) with eight screens. The new screens (plan list, week view, week editor, sport session) are drawn there at the start of their phase and agreed before they are built.
 
@@ -494,6 +494,16 @@ Work:
 - Session numbers: average length and average rest.
 - `src/lib/stats.ts` grows period helpers, sets per muscle per week, adherence, lift trends and sport totals. Every number on screen has a unit test.
 - `src/components/charts/`: line, bar, sparkline, dot grid and `BodyMap`. Body map candidate: `react-native-body-highlighter` 3.2.0 (MIT, only needs `react-native-svg`, which the app already has). If it does not render well on the web build, draw our own.
+
+Drawn on the canvas on 24 Dec (row "Phase 9 · stats", nine screens), waiting for the owner's OK. What the drawings settle:
+- One period for every view. "This week" joins the list, because Progress shows this week's sets today and that must not get lost. 4 and 12 weeks are the last 28 and 84 days with today included, compared with the same number of days before. A session planned for today only counts as missed once the day is over.
+- "Sessions" counts the planned ones, as on Today. Sessions on top of the plan get a line of their own. "Week by week" has a row per week, and a column per week in periods over 4 weeks.
+- Below plan is under 85% of the sets the plan prescribes in the period, above plan is over 115%. A lighter week counts with its lighter prescription.
+- Lifts are ranked by percent, the first session in the period against the latest. Exercises done without weight have their own list, by reps.
+- A record is a new best estimated 1-rep max, counted once per exercise and workout, or a new best number of reps where no weight is logged. (Until now a pull-up without extra weight never gives a record.)
+- Body: the weight and waist charts follow the period. The 7-day averages and the weekly check-in stay as they are.
+- Exercise page: History and Records become one Progress tab next to How to.
+- The body map is our own drawing with all 12 muscle groups, so no library is needed.
 
 Needs: phases 3, 4, 7 and 8.
 
