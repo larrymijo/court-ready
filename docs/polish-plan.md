@@ -2,7 +2,7 @@
 
 This is the Court-Ready polish plan (first written 9 Nov 2026), revised on 11 Nov 2026 for a broader direction: the app becomes **Hybrid**, one place for sport and gym training in the same weekly plan. The file keeps its name so existing links still work.
 
-**Status on 24 Dec 2026.** Phases 0 to 6 are live in Hybrid (phase 5 since 20 Nov, phase 6 since 23 Dec). Phase 7 is on beta since 23 Dec. The owner's trial on the phone worked, end-of-rest sound included (confirmed 24 Dec), so it waits only for a fresh backup and an OK to go to the main app. Phase 8 is built on a branch on top of phase 7 and is not on beta yet.
+**Status on 24 Dec 2026.** Phases 0 to 7 are live in Hybrid (phase 6 since 23 Dec, phase 7 since 24 Dec). Phase 8 is on beta since 24 Dec and waits for the owner's trial on the phone.
 
 Design reference: [Court-Ready Monochrome canvas](https://claude.ai/artifact/2C6G8CAQJLNT8wrDwTv3LU) with eight screens. The new screens (plan list, week view, week editor, sport session) are drawn there at the start of their phase and agreed before they are built.
 
@@ -25,7 +25,7 @@ Design reference: [Court-Ready Monochrome canvas](https://claude.ai/artifact/2C6
 | 3. Plans | 3. Plans and weekly splits, and 6. Custom and hybrid plans | Split in two; phase 3 live in the main app since 15 Nov, phase 6 since 23 Dec |
 | | 4. Sports sessions | New |
 | 2. Exercise library | 5. Exercise library | Moved after plans and sports |
-| 4. Workout flow | 7. Workout flow | Unchanged |
+| 4. Workout flow | 7. Workout flow | Unchanged; live in the main app since 24 Dec |
 | 5. Daily check-in | 8. Daily check-in | Unchanged |
 | 6. Stats | 9. Stats | Adds sports |
 | 7. Smarter suggestions | 10. Exercise suggestions | Unchanged |
@@ -422,7 +422,7 @@ Done when: you can build a hybrid plan from nothing in the app (for example Mon 
 
 Data checks: editing or deleting a plan or workout never changes finished sessions; a session whose workout or plan was deleted still opens with its name and numbers; your plans are in backups and import back; a draft never changes the active plan until it is saved.
 
-### Phase 7. Workout flow (was phase 4, on beta since 23 Dec, trial passed)
+### Phase 7. Workout flow (was phase 4, live since 24 Dec)
 
 You get: logging a whole session with one thumb, a rest timer you can read from the floor, warm-up sets and targets worked out for you. It works the same for any plan and any exercise, including your own.
 
@@ -464,7 +464,7 @@ Done when: a full session can be logged without the keyboard, the timer shows th
 
 Data checks: old sets without times or rest still open and count; backups from every earlier data version import.
 
-### Phase 8. Daily check-in (was phase 5, built, not on beta yet)
+### Phase 8. Daily check-in (was phase 5, on beta since 24 Dec)
 
 You get: one sheet for weight, sleep, calories, protein and steps, opened from Today.
 
