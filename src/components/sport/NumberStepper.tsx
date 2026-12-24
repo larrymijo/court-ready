@@ -2,12 +2,14 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { NumInput } from '@/components/NumInput';
+import { useHoldToRepeat } from '@/components/useHoldToRepeat';
+import { formatKg } from '@/lib/format';
 import { C, R, SIZE, T } from '@/theme';
 
 /**
- * A number you can change with minus and plus, or by tapping it and typing: minutes, kilometres.
- * Empty means "not entered" (undefined). Minus never goes below `min`; plus has no top, because a
- * value that is too large is shown as an error by the screen.
+ * A number you can change with minus and plus, or by tapping it and typing: minutes, kilometres, a
+ * weight. Empty means "not entered" (undefined). Minus never goes below `min`; plus has no top,
+ * because a value that is too large is shown as an error by the screen.
  */
 export function NumberStepper({
   value,
@@ -16,28 +18,34 @@ export function NumberStepper({
   step,
   min,
   decimal,
+  suggestion,
   decrementLabel,
   incrementLabel,
   accessibilityLabel,
 }: {
   value: number | undefined;
   onChange: (v: number | undefined) => void;
-  unit: string;
+  unit?: string;
   step: number;
   /** What minus stops at. */
   min: number;
   decimal?: boolean;
+  /** Shown in grey while nothing is entered. Minus and plus start from it. */
+  suggestion?: number;
   decrementLabel: string;
   incrementLabel: string;
   accessibilityLabel: string;
 }) {
   const round = (n: number) => Math.round(n * 100) / 100;
+  const from = value ?? suggestion;
+  const less = useHoldToRepeat(() => onChange(from === undefined ? min : Math.max(min, round(from - step))));
+  const more = useHoldToRepeat(() => onChange(round((from ?? 0) + step)));
   return (
     <View style={styles.box}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={decrementLabel}
-        onPress={() => onChange(value === undefined ? min : Math.max(min, round(value - step)))}
+        {...less}
         style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
         <Ionicons name="remove" size={22} color={C.text} />
       </Pressable>
@@ -46,15 +54,16 @@ export function NumberStepper({
           value={value ?? null}
           onChange={(v) => onChange(v === null ? undefined : v)}
           decimal={decimal}
+          placeholder={suggestion === undefined ? undefined : formatKg(suggestion)}
           accessibilityLabel={accessibilityLabel}
-          style={styles.input}
+          style={[styles.input, !unit && styles.wide]}
         />
-        <Text style={styles.unit}>{unit}</Text>
+        {unit ? <Text style={styles.unit}>{unit}</Text> : null}
       </View>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={incrementLabel}
-        onPress={() => onChange(round((value ?? 0) + step))}
+        {...more}
         style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
         <Ionicons name="add" size={22} color={C.text} />
       </Pressable>
@@ -87,5 +96,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     color: C.text,
   },
+  wide: { maxWidth: 80 },
   unit: { ...T.secondary, color: C.textMuted },
 });

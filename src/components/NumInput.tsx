@@ -17,6 +17,7 @@ export function NumInput({
   size = 'regular',
   style,
   done,
+  autoFocus,
   accessibilityLabel,
 }: {
   value: number | null;
@@ -28,6 +29,7 @@ export function NumInput({
   style?: StyleProp<TextStyle>;
   /** The set is ticked: the field reads as settled text, but can still be edited. */
   done?: boolean;
+  autoFocus?: boolean;
   accessibilityLabel?: string;
 }) {
   const [text, setText] = useState(value == null ? '' : formatKg(value));
@@ -40,6 +42,7 @@ export function NumInput({
   return (
     <TextInput
       accessibilityLabel={accessibilityLabel}
+      autoFocus={autoFocus}
       value={text}
       onChangeText={(t) => {
         const cleaned = decimal ? t.replace(/[^0-9.,]/g, '') : t.replace(/[^0-9]/g, '');

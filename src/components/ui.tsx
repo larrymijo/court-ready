@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useHoldToRepeat } from '@/components/useHoldToRepeat';
 import { C, R, S, SIZE, T, TONE, type ToneName } from '@/theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -512,6 +513,8 @@ export function Stepper({
   incrementLabel,
   canDecrement = true,
   canIncrement = true,
+  suggested,
+  repeat,
   style,
 }: {
   value: string;
@@ -522,26 +525,32 @@ export function Stepper({
   incrementLabel: string;
   canDecrement?: boolean;
   canIncrement?: boolean;
+  /** The value is only a suggestion and nothing is entered yet: it shows in grey. */
+  suggested?: boolean;
+  /** Holding a button keeps stepping. For values that take many steps; don't combine with canDecrement. */
+  repeat?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const less = useHoldToRepeat(onDecrement);
+  const more = useHoldToRepeat(onIncrement);
   return (
     <View style={[styles.stepper, style]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={decrementLabel}
         disabled={!canDecrement}
-        onPress={onDecrement}
+        {...(repeat ? less : { onPress: onDecrement })}
         style={({ pressed }) => [styles.stepperButton, pressed && styles.stepperPressed, !canDecrement && styles.disabled]}>
         <Ionicons name="remove" size={22} color={C.text} />
       </Pressable>
-      <Txt v="h1" numberOfLines={1} style={styles.stepperValue} accessibilityLiveRegion="polite">
+      <Txt v="h1" numberOfLines={1} color={suggested ? C.textFaint : undefined} style={styles.stepperValue} accessibilityLiveRegion="polite">
         {value}
       </Txt>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={incrementLabel}
         disabled={!canIncrement}
-        onPress={onIncrement}
+        {...(repeat ? more : { onPress: onIncrement })}
         style={({ pressed }) => [styles.stepperButton, pressed && styles.stepperPressed, !canIncrement && styles.disabled]}>
         <Ionicons name="add" size={22} color={C.text} />
       </Pressable>
