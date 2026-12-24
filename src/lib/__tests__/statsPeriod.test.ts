@@ -88,7 +88,8 @@ describe('days and spans in words', () => {
 
   it('names a period after a number', () => {
     const list = options(SUN, [gym('2026-08-03'), gym(SUN)]);
-    expect(list.map(periodSpan)).toEqual(['this week', 'in 4 weeks', 'in 12 weeks', 'since 12 Oct', 'since 3 Aug']);
+    expect(list.map((p) => periodSpan(p))).toEqual(['this week', 'in 4 weeks', 'in 12 weeks', 'since 12 Oct', 'since 3 Aug']);
+    expect(list.map((p) => periodSpan(p, 'over')).slice(0, 2)).toEqual(['this week', 'over 4 weeks']);
   });
 
   it('finds the first finished session in any order', () => {

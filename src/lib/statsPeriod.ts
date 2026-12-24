@@ -35,10 +35,13 @@ export const inRange = (day: string, r: DayRange): boolean => day >= r.from && d
 /** The day a session was started on, as every other number of the app dates it. */
 export const sessionDay = (w: Pick<Workout, 'startedAt'>): string => isoFromTimestamp(w.startedAt);
 
+/** So long ago that the day needs its year. */
+export const isLongAgo = (day: string, today: string): boolean => daysBetween(day, today) > 330;
+
 /** "3 Aug", with the year once it is long ago: "3 Aug 2025". */
 export function dayText(day: string, today: string): string {
   const text = formatShortDate(parseISODate(day).getTime());
-  return daysBetween(day, today) > 330 ? `${text} ${day.slice(0, 4)}` : text;
+  return isLongAgo(day, today) ? `${text} ${day.slice(0, 4)}` : text;
 }
 
 /** The day of the first finished session, or null. */
@@ -139,8 +142,13 @@ export function pickPeriod(options: readonly Period[], id: PeriodId): Period {
 }
 
 /** How a period is named after a number: "in 4 weeks", "since 12 Oct", "this week". */
-export function periodSpan(period: Period): string {
+export function periodSpan(period: Period, word: 'in' | 'over' = 'in'): string {
   if (period.id === 'week') return 'this week';
-  if (period.id === '4w' || period.id === '12w') return `in ${period.label}`;
+  if (period.id === '4w' || period.id === '12w') return `${word} ${period.label}`;
   return `since ${dayText(period.from, period.to)}`;
+}
+
+/** The days before a period as a period of its own, to work out the same numbers for them. */
+export function periodBefore(period: Period): Period | null {
+  return period.before ? { ...period, ...period.before, before: null, open: false } : null;
 }

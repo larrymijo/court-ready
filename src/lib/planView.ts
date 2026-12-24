@@ -7,7 +7,7 @@ import { examplePlans } from '@/data/plan-templates';
 import { DAY_LONG } from '@/data/schedule';
 import { SPORTS } from '@/data/sports';
 import { addDaysISO, daysBetween, isoFromTimestamp, mondayOfISO, parseISODate, weekdayIndex } from '@/lib/dates';
-import { plural } from '@/lib/format';
+import { listWithAnd, plural } from '@/lib/format';
 import {
   daySessions,
   planPosition,
@@ -519,11 +519,6 @@ export function sessionsPerWeekText(facts: Pick<PlanFacts, 'gymPerWeek' | 'sport
     return `${gym} and ${plural(s, 'sport session')} a week`;
   }
   return s > 0 ? `${plural(s, 'sport session')} a week` : `${plural(g, 'gym session')} a week`;
-}
-
-function listWithAnd(names: string[]): string {
-  if (names.length <= 1) return names.join('');
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
 const TIMES = ['', 'once', 'twice'];

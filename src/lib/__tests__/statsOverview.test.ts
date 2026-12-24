@@ -4,7 +4,9 @@ import { COURT_READY_PLAN as PLAN } from '@/data/plan-templates/court-ready';
 import { at, exercise, gym, sport } from '@/lib/__fixtures__/training';
 import { findExercise } from '@/lib/exerciseCatalog';
 import { liftHistories, liftTrend, type LiftTrend } from '@/lib/statsLifts';
-import { changePct, keyLift, periodTotals, trainingMinutes, volumeShort } from '@/lib/statsOverview';
+import { changePct, keyLift, lighterWeeksText, offPlanText, periodTotals, trainingMinutes, volumeShort } from '@/lib/statsOverview';
+import type { MuscleStat } from '@/lib/statsMuscles';
+import type { TrainingWeek } from '@/lib/statsWeeks';
 import type { Workout } from '@/lib/types';
 
 const find = (id: string) => findExercise(id);
@@ -66,7 +68,33 @@ describe('compared with before', () => {
   });
 
   it('writes kilos short enough for a tile', () => {
-    expect([0, 640, 8420, 9949, 9960, 74_843, 1_249_800].map(volumeShort)).toEqual(['0 kg', '640 kg', '8.4 t', '9.9 t', '10 t', '75 t', '1,250 t']);
+    expect([0, 640, 999.6, 8420, 9949, 9960, 74_843, 999_600, 1_249_800].map(volumeShort)).toEqual([
+      '0 kg', '640 kg', '1.0 t', '8.4 t', '9.9 t', '10 t', '75 t', '1.0k t', '1.2k t',
+    ]);
+  });
+});
+
+describe('texts about the weeks and the plan', () => {
+  const week = (monday: string, lighter: boolean) => ({ monday, lighter, days: [{ date: monday }] }) as unknown as TrainingWeek;
+  it('names the lighter weeks', () => {
+    const today = '2026-12-13';
+    expect(lighterWeeksText([week('2026-11-16', false)], today)).toBe('');
+    expect(lighterWeeksText([week('2026-11-23', true)], today)).toBe('The week of 23 Nov was a lighter week.');
+    expect(lighterWeeksText([week('2026-10-19', true), week('2026-11-23', true)], today)).toBe('The weeks of 19 Oct and 23 Nov were lighter weeks.');
+    expect(lighterWeeksText(['2026-09-07', '2026-10-19', '2026-11-23'].map((d) => week(d, true)), today)).toBe('3 of the weeks were lighter weeks.');
+    expect(lighterWeeksText([week(today, true)], today)).toBe('This is a lighter week.');
+  });
+
+  const stat = (muscle: string, flag: 'below' | 'above' | null, planPerWeek = 5) => ({ muscle, flag, planPerWeek }) as MuscleStat;
+  it('names the muscles that are off the plan', () => {
+    const legs = ['hamstrings', 'quads', 'glutes', 'calves'].map((m) => stat(m, 'below'));
+    const list = [stat('chest', null), stat('triceps', 'above'), ...legs, stat('core', 'below'), stat('adductors', null, 0)];
+    expect(offPlanText(list, 'below')).toBe('Hamstrings, quads, glutes, calves and core are below plan.');
+    expect(offPlanText(list, 'below', true)).toBe('Legs and core are below plan.');
+    expect(offPlanText(list, 'above', true)).toBe('Triceps are above plan.');
+    expect(offPlanText([stat('core', 'below'), stat('quads', null)], 'below', true)).toBe('Core is below plan.');
+    expect(offPlanText([stat('quads', 'below'), stat('calves', null)], 'below', true)).toBe('Quads are below plan.');
+    expect(offPlanText([stat('core', null)], 'below')).toBe('');
   });
 });
 

@@ -1,8 +1,11 @@
 // The totals of a period, what they are compared with, and the lift the Overview shows.
+import { listWithAnd } from '@/lib/format';
 import { recordKind } from '@/lib/plans';
-import { inRange, sessionDay, type DayRange } from '@/lib/statsPeriod';
+import { dayText, inRange, sessionDay, type DayRange } from '@/lib/statsPeriod';
 import { hardSetCount, isWorkingSet, workoutDurationMs, workoutVolume } from '@/lib/stats';
 import { recordCount, type LiftHistory, type LiftTrend } from '@/lib/statsLifts';
+import type { MuscleStat } from '@/lib/statsMuscles';
+import type { TrainingWeek } from '@/lib/statsWeeks';
 import type { Plan, Workout } from '@/lib/types';
 
 /** A gym workout longer than this was left open: nobody pressed Finish. */
@@ -66,10 +69,47 @@ export function changePct(now: number, before: number): string | null {
   return pct === 0 ? 'same' : `${pct < 0 ? '−' : '+'}${Math.abs(pct)}%`;
 }
 
-/** Kilos on a small tile: "640 kg", "8.4 t", "75 t". */
+/** Kilos on a small tile: "640 kg", "8.4 t", "75 t", "1.1k t". */
 export function volumeShort(kg: number): string {
-  if (kg < 1000) return `${Math.round(kg)} kg`;
-  return kg < 9950 ? `${(kg / 1000).toFixed(1)} t` : `${Math.round(kg / 1000).toLocaleString('en-US')} t`;
+  if (kg < 999.5) return `${Math.round(kg)} kg`;
+  if (kg < 9950) return `${(kg / 1000).toFixed(1)} t`;
+  return kg < 999_500 ? `${Math.round(kg / 1000)} t` : `${(kg / 1_000_000).toFixed(1)}k t`;
+}
+
+/** "The week of 23 Nov was a lighter week."; empty when none was. */
+export function lighterWeeksText(weeks: readonly TrainingWeek[], today: string): string {
+  const now = weeks.find((w) => w.lighter && w.days.some((d) => d.date === today));
+  const past = weeks.filter((w) => w.lighter && w !== now);
+  const texts: string[] = [];
+  if (past.length > 2) texts.push(`${past.length} of the weeks were lighter weeks.`);
+  else if (past.length > 0) {
+    const days = listWithAnd(past.map((w) => dayText(w.monday, today)));
+    texts.push(past.length === 1 ? `The week of ${days} was a lighter week.` : `The weeks of ${days} were lighter weeks.`);
+  }
+  if (now) texts.push('This is a lighter week.');
+  return texts.join(' ');
+}
+
+// Muscles go by the names the exercises use for them.
+const LEGS: readonly string[] = ['quads', 'hamstrings', 'glutes', 'adductors', 'calves'];
+const ONE: readonly string[] = ['chest', 'back', 'core'];
+
+/** "Hamstrings, quads and core are below plan." or "Core is above plan."; empty for none. */
+function flagText(names: readonly string[], where: string): string {
+  if (names.length === 0) return '';
+  const list = listWithAnd(names);
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)} ${names.length === 1 && ONE.includes(names[0]) ? 'is' : 'are'} ${where}.`;
+}
+
+/** The muscles that are off the plan, by name. `short` calls the legs legs when all of them are. */
+export function offPlanText(stats: readonly MuscleStat[], flag: 'below' | 'above', short = false): string {
+  const where = flag === 'below' ? 'below plan' : 'above plan';
+  const names = stats.filter((m) => m.flag === flag).map((m): string => m.muscle);
+  const legs = stats.filter((m) => LEGS.includes(m.muscle) && !!m.planPerWeek);
+  if (short && legs.length > 1 && legs.every((m) => m.flag === flag)) {
+    return flagText(['legs', ...names.filter((n) => !LEGS.includes(n))], where);
+  }
+  return flagText(names, where);
 }
 
 /**

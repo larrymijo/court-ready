@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import {
-  averageOf, bodyEntries, dayLine, dayPatchError, formatSleep, formatWeight, lastWith, readDayLogs, readMealPresets, weightRate, weightSeries, withDay,
+  averageOf, bodyEntries, dayLine, dayPatchError, formatSleep, formatWeight, lastWith, readDayLogs, readMealPresets, weightChange, weightRate, weightSeries, withDay,
   type DayPatch,
 } from '@/lib/dayLog';
 import type { DayLog } from '@/lib/types';
@@ -99,6 +99,27 @@ describe('averages', () => {
     expect(rate.pct).toBeCloseTo((-0.8 / 79.7) * 100);
     expect(weightRate(logs, '2026-12-25')).toBeNull();
     expect(weightRate(logs.slice(0, 1), '2026-12-02')).toBeNull();
+  });
+
+  it('gives the change over a period, from its first weigh-in on', () => {
+    const weigh = (values: Record<string, number>) => Object.entries(values).map(([date, weight]) => ({ date, weight }));
+    const month = weigh({ '2026-11-10': 80, '2026-11-14': 79.6, '2026-11-16': 79.4, '2026-12-08': 78, '2026-12-12': 77.8 });
+    // The averages of the seven days up to 16 Nov (79.67) and up to 12 Dec (77.9).
+    const change = weightChange(month, { from: '2026-11-16', to: '2026-12-13' })!;
+    expect(change.kg).toBeCloseTo(77.9 - 79.6667, 3);
+    expect(change).toMatchObject({ from: '2026-11-16', whole: true });
+    expect(weightSeries(month).filter((p) => p.date >= '2026-11-16').map((p) => p.average)[0]).toBeCloseTo(79.6667, 3);
+  });
+
+  it('takes the first week as a whole when nothing was weighed before it', () => {
+    const days = [{ date: '2026-12-01', weight: 80 }, { date: '2026-12-05', weight: 79 }, { date: '2026-12-10', weight: 78.5 }];
+    const period = { from: '2026-11-16', to: '2026-12-13' };
+    // 1 to 7 Dec (79.5) against 4 to 10 Dec (78.75), and only since 1 Dec.
+    expect(weightChange(days, period)).toEqual({ kg: 78.75 - 79.5, from: '2026-12-01', whole: false });
+    expect(weightChange(days.slice(0, 2), period)).toBeNull();
+    expect(weightChange(days.slice(0, 1), period)).toBeNull();
+    expect(weightChange(days, { from: '2026-12-11', to: '2026-12-13' })).toBeNull();
+    expect(weightChange([], period)).toBeNull();
   });
 
   it('finds the last value up to a day', () => {

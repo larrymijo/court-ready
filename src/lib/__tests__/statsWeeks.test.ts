@@ -2,8 +2,8 @@ import { describe, expect, it } from '@jest/globals';
 
 import { COURT_READY_PLAN as PLAN } from '@/data/plan-templates/court-ready';
 import { basketball, bonus, gym, lower, sport, upperA, upperB, volleyball } from '@/lib/__fixtures__/training';
-import { firstSessionDay, periodOptions, type PeriodId } from '@/lib/statsPeriod';
-import { planComparison, sessionTotals, trainingWeeks } from '@/lib/statsWeeks';
+import { firstSessionDay, periodBefore, periodOptions, type PeriodId } from '@/lib/statsPeriod';
+import { planComparison, sessionTotals, trainingWeeks, weekLabels } from '@/lib/statsWeeks';
 import type { Workout } from '@/lib/types';
 
 // Court-Ready plans Mon Upper A, Tue volleyball, Wed Lower, Fri basketball, Sat Upper B; Thu and Sun are optional.
@@ -110,11 +110,34 @@ describe('trainingWeeks', () => {
     expect(totals.extra).toEqual({ gym: 4, sport: 2 });
   });
 
+  it('counts the last day of an earlier period as over', () => {
+    const { period } = weeksOf('4w', '2026-12-16', [gym('2026-08-03'), ...W6]);
+    const before = periodBefore(period)!;
+    // Ends on Tuesday 17 Nov; Monday's and Tuesday's sessions were not done.
+    expect(before).toMatchObject({ to: '2026-11-17', before: null, open: false });
+    const weeks = trainingWeeks({ period: before, workouts: [], plan: PLAN, state, today: '2026-12-16' });
+    expect(marks(weeks[weeks.length - 1])).toBe('--.....');
+    expect(weeks[weeks.length - 1].planned).toEqual({ gym: 1, sport: 1 });
+  });
+
   it('works without a plan and without sessions', () => {
     const period = periodOptions({ today: SUN, workouts: [] })[1];
     const weeks = trainingWeeks({ period, workouts: [] });
     expect(weeks.map(marks)).toEqual(['.......', '.......', '.......', '.......']);
     expect(planComparison(weeks, period, null)).toBeNull();
+  });
+});
+
+describe('weekLabels', () => {
+  const all = [...W6, ...W7, ...W8, ...W9, sport(SUN, 'running')];
+  const labels = (id: PeriodId) => {
+    const { weeks, period } = weeksOf(id, SUN, all);
+    return weekLabels(weeks, period);
+  };
+  it('gives the Monday of few weeks, the week of the plan, or the month where it begins', () => {
+    expect(labels('4w')).toEqual(['16 Nov', '23 Nov', '30 Nov', '7 Dec']);
+    expect(labels('plan')).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
+    expect(labels('12w')).toEqual(['Sep', '', 'Oct', '', '', '', 'Nov', '', '', '', '', 'Dec']);
   });
 });
 

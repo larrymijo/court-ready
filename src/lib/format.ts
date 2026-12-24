@@ -77,6 +77,12 @@ export function plural(n: number, word: string, pluralWord = `${word}s`): string
   return `${n} ${n === 1 ? word : pluralWord}`;
 }
 
+/** "Upper", "Upper and Lower", "Push, Pull and Legs". */
+export function listWithAnd(names: readonly string[]): string {
+  if (names.length <= 1) return names.join('');
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
 /** Signed kg change with a real minus sign: "−0.9 kg", "+0.4 kg". */
 export function formatChange(kg: number): string {
   const r = Math.round(kg * 10) / 10;

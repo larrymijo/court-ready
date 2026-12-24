@@ -9,9 +9,12 @@ import {
   liftHistory,
   liftTrend,
   maxText,
+  oftenText,
+  pctText,
   rankLifts,
   recordCount,
   recordGroups,
+  sessionLine,
   wholePct,
 } from '@/lib/statsLifts';
 import type { Workout } from '@/lib/types';
@@ -146,6 +149,27 @@ describe('liftTrend and rankLifts', () => {
   it('calls a lift stronger only when the screen shows it: half a percent is rounded up', () => {
     expect([0.4, 0.5, 12.5, -0.4, -0.5, -7.2].map(wholePct)).toEqual([0, 1, 13, 0, -1, -7]);
     expect(Object.is(wholePct(-0.2), 0)).toBe(true);
+    expect([16.1, 0.2, -0.2, -4.9].map(pctText)).toEqual(['+16%', '0%', '0%', '−5%']);
+  });
+});
+
+describe('a session in words', () => {
+  const session = (extra: { rir?: number; restSec?: number }[], today = '2026-12-13') => {
+    const w = gym('2026-12-07', [exercise('incline', extra.map(() => [22, 8]))], { name: 'Upper A' });
+    w.exercises[0].sets = w.exercises[0].sets.map((s, i) => ({ ...s, ...extra[i] }));
+    return sessionLine(of([w], 'incline').sessions[0], today);
+  };
+  it('gives the day with effort and rest, or else the workout', () => {
+    expect(session([{ rir: 2, restSec: 150 }, { rir: 1, restSec: 130 }, { rir: 1 }])).toBe('Mon 7 Dec · RIR 1–2 · rest 2:20');
+    expect(session([{ rir: 3 }, { rir: 3 }])).toBe('Mon 7 Dec · RIR 3');
+    expect(session([{}])).toBe('Mon 7 Dec · Upper A');
+    expect(session([{}], '2027-12-13')).toBe('Mon 7 Dec 2026 · Upper A');
+  });
+
+  it('says how often a lift was done', () => {
+    expect([[9, 9], [8, 4], [6, 4], [1, 4], [2, 0.5]].map(([n, weeks]) => oftenText(n, weeks))).toEqual([
+      'once a week', 'twice a week', '1.5 a week', '0.3 a week', 'twice a week',
+    ]);
   });
 });
 

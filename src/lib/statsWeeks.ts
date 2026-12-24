@@ -1,5 +1,6 @@
 // The weeks of a period, day by day: what was trained, and what the plan had planned.
-import { addDaysISO, mondayOfISO } from '@/lib/dates';
+import { addDaysISO, mondayOfISO, parseISODate } from '@/lib/dates';
+import { formatShortDate } from '@/lib/format';
 import { recordKind } from '@/lib/plans';
 import { planWeekView } from '@/lib/planView';
 import { inRange, sessionDay, type Period } from '@/lib/statsPeriod';
@@ -12,8 +13,10 @@ export interface KindCount {
 
 export interface DayMark {
   date: string;
-  /** Inside the period. The days around it stay empty. */
+  /** Inside the period. The days before it stay empty. */
   inside: boolean;
+  /** After today. */
+  ahead: boolean;
   /** Trained that day. */
   gym: boolean;
   sport: boolean;
@@ -59,21 +62,22 @@ function planInUse(plan: Plan, state: PlanState | undefined, monday: string, ses
  * The weeks from the first to the last day of a period, Monday first. A planned session counts from
  * the day after it was planned, or as soon as it is done (on any day of that week); in "This week"
  * the whole week counts, as on Today. The plan is taken as it is now: earlier versions aren't kept.
+ * `today` is only given for a period that ended before it.
  */
 export function trainingWeeks(input: {
   period: Period;
   workouts: readonly Workout[];
   plan?: Plan;
   state?: PlanState;
+  today?: string;
 }): TrainingWeek[] {
-  const { period, workouts, plan, state } = input;
-  const today = period.to;
+  const { period, workouts, plan, state, today = period.to } = input;
   const firstMonday = mondayOfISO(period.from);
   const byWeek = new Map<string, Workout[]>();
   for (const w of workouts) {
     if (!w.finishedAt) continue;
     const day = sessionDay(w);
-    if (day < firstMonday || day > today) continue;
+    if (day < firstMonday || day > period.to) continue;
     const monday = mondayOfISO(day);
     const list = byWeek.get(monday);
     if (list) list.push(w);
@@ -81,7 +85,7 @@ export function trainingWeeks(input: {
   }
 
   const out: TrainingWeek[] = [];
-  for (let monday = firstMonday; monday <= today; monday = addDaysISO(monday, 7)) {
+  for (let monday = firstMonday; monday <= period.to; monday = addDaysISO(monday, 7)) {
     const sessions = byWeek.get(monday) ?? [];
     const covered = !!plan && planInUse(plan, state, monday, sessions);
     const view = covered ? planWeekView(plan!, state, sessions, monday) : null;
@@ -104,7 +108,7 @@ export function trainingWeeks(input: {
     for (let d = 0; d < 7; d++) {
       const date = addDaysISO(monday, d);
       const inside = inRange(date, period);
-      const mark: DayMark = { date, inside, gym: false, sport: false, missed: false, open: { gym: false, sport: false } };
+      const mark: DayMark = { date, inside, ahead: date > today, gym: false, sport: false, missed: false, open: { gym: false, sport: false } };
       if (inside) {
         for (const w of sessions) {
           if (sessionDay(w) !== date) continue;
@@ -150,6 +154,17 @@ export function sessionTotals(weeks: readonly TrainingWeek[]): SessionTotals {
     trained: sumCounts(weeks.map((w) => w.trained)),
     extra: sumCounts(weeks.map((w) => w.extra)),
   };
+}
+
+/**
+ * What stands under each week in a chart: the week of the plan in "This plan", its Monday when there are
+ * few weeks, and otherwise the month where a new one begins.
+ */
+export function weekLabels(weeks: readonly TrainingWeek[], period: Pick<Period, 'id'>): string[] {
+  const text = (day: string) => formatShortDate(parseISODate(day).getTime());
+  if (period.id === 'plan') return weeks.map((w) => (w.planWeek === null ? '' : String(w.planWeek)));
+  if (weeks.length <= 5) return weeks.map((w) => text(w.monday));
+  return weeks.map((w, i) => (i === 0 || w.monday.slice(0, 7) !== weeks[i - 1].monday.slice(0, 7) ? text(w.monday).split(' ')[1] : ''));
 }
 
 /** The part of a period in which the plan was in use, to hold what was done against what it asked for. */

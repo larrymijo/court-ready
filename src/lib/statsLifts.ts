@@ -1,7 +1,8 @@
 // How every lift develops: one point per session, records, and who got stronger in a period.
-import { formatChange, formatKg, formatSet, plural } from '@/lib/format';
+import { isoFromTimestamp } from '@/lib/dates';
+import { formatChange, formatClock, formatDate, formatDateLong, formatKg, formatSet, plural } from '@/lib/format';
 import { isNonHardKind } from '@/lib/plans';
-import { inRange, sessionDay, type DayRange } from '@/lib/statsPeriod';
+import { inRange, isLongAgo, sessionDay, type DayRange } from '@/lib/statsPeriod';
 import { e1rm, isWorkingSet, setVolume } from '@/lib/stats';
 import type { ExerciseDef, Workout, WorkoutSet } from '@/lib/types';
 
@@ -19,6 +20,8 @@ export interface SetValue {
 
 export interface LiftSession {
   workoutId: string;
+  /** The workout's name. */
+  workout: string;
   /** When the workout started (ms since 1970), and that day. */
   date: number;
   day: string;
@@ -112,6 +115,7 @@ export function liftHistories(workouts: readonly Workout[], find: (id: string) =
       if (!def || isNonHardKind(def.kind)) continue;
       const session: RawSession = {
         workoutId: w.id,
+        workout: w.name,
         date: w.startedAt,
         day: sessionDay(w),
         sets,
@@ -162,6 +166,12 @@ export function liftTrend(lift: LiftHistory, range: DayRange): LiftTrend | null 
 /** Whole percents, half a percent rounded away from zero: what the screen shows is what counts. */
 export const wholePct = (pct: number): number => Math.sign(pct) * Math.round(Math.abs(pct)) || 0;
 
+/** "+16%", "0%", "−5%". */
+export function pctText(pct: number): string {
+  const n = wholePct(pct);
+  return `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}%`;
+}
+
 export interface LiftRanking {
   /** Lifts with an estimated max that went up, the biggest gain first. */
   up: LiftTrend[];
@@ -206,6 +216,31 @@ export function bestSetChange(first: SetValue, last: SetValue): string {
 /** An estimated max with one decimal at most: "30.4 kg". */
 export const maxText = (kg: number): string => `${formatKg(Math.round(kg * 10) / 10)} kg`;
 
+/** "Mon 7 Dec", with the year once it is long ago. */
+export const fullDay = (date: number, today: string): string =>
+  isLongAgo(isoFromTimestamp(date), today) ? formatDateLong(date) : formatDate(date);
+
+/** The line under a session's sets: its day, effort and rest, or where they are missing its workout. */
+export function sessionLine(s: Pick<LiftSession, 'date' | 'sets' | 'workout'>, today: string): string {
+  const rir = s.sets.flatMap((x) => x.rir ?? []);
+  const rest = s.sets.flatMap((x) => x.restSec ?? []);
+  const lo = Math.min(...rir);
+  const hi = Math.max(...rir);
+  const parts = [
+    fullDay(s.date, today),
+    rir.length ? `RIR ${lo === hi ? lo : `${lo}–${hi}`}` : '',
+    rest.length ? `rest ${formatClock(rest.reduce((a, b) => a + b, 0) / rest.length)}` : '',
+  ].filter(Boolean);
+  return parts.length > 1 ? parts.join(' · ') : [...parts, s.workout].filter(Boolean).join(' · ');
+}
+
+/** How often, for a tile: "once a week", "twice a week", "1.5 a week". */
+export function oftenText(times: number, weeks: number): string {
+  const n = Math.round((times / Math.max(1, weeks)) * 10) / 10;
+  if (n === 1) return 'once a week';
+  return n === 2 ? 'twice a week' : `${n} a week`;
+}
+
 export interface RecordEntry {
   id: string;
   def: ExerciseDef;
@@ -214,6 +249,8 @@ export interface RecordEntry {
 
 export interface RecordGroup {
   workoutId: string;
+  /** The workout's name. */
+  workout: string;
   date: number;
   records: RecordEntry[];
 }
@@ -227,7 +264,7 @@ export function recordGroups(lifts: readonly LiftHistory[], range: DayRange): Re
       const entry = { id, def, best: s.best };
       const group = groups.get(s.workoutId);
       if (group) group.records.push(entry);
-      else groups.set(s.workoutId, { workoutId: s.workoutId, date: s.date, records: [entry] });
+      else groups.set(s.workoutId, { workoutId: s.workoutId, workout: s.workout, date: s.date, records: [entry] });
     }
   }
   return [...groups.values()].sort((a, b) => b.date - a.date);

@@ -165,6 +165,31 @@ export function weightRate(logs: readonly DayLog[], today: string): WeightRate |
   return { kg, pct: (kg / before.value) * 100 };
 }
 
+export interface WeightChange {
+  kg: number;
+  /** The first day of the comparison. */
+  from: string;
+  /** The period had weigh-ins from (about) its start on. Otherwise it began with the first one. */
+  whole: boolean;
+}
+
+/**
+ * How much the 7-day average changed over some days, from the first weigh-in to the last. When that
+ * first one stands alone it says little, so its whole week counts, and the change waits for the week
+ * after. Null without two weigh-ins to compare.
+ */
+export function weightChange(logs: readonly DayLog[], range: { from: string; to: string }): WeightChange | null {
+  const first = logs.find((d) => d.weight !== undefined && d.date >= range.from && d.date <= range.to);
+  const last = lastWith(logs, 'weight', range.to);
+  if (!first || !last) return null;
+  const firstWeek = addDaysISO(first.date, 6);
+  const alone = averageOf(logs, 'weight', first.date)!.count === 1;
+  if (last.date <= (alone ? firstWeek : first.date)) return null;
+  const start = averageOf(logs, 'weight', alone ? firstWeek : first.date)!;
+  const end = averageOf(logs, 'weight', last.date)!;
+  return { kg: end.value - start.value, from: first.date, whole: first.date <= addDaysISO(range.from, 6) };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Text
 

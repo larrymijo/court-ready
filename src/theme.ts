@@ -16,6 +16,8 @@ export const C = {
   hairline: '#222222',
   /** Outlined buttons, empty check circles. */
   outline: '#3A3A3A',
+  /** A second kind of bar next to a white one. */
+  mid: '#7A7A7A',
   /** Primary text, primary button fill, done marks. */
   text: '#FAFAFA',
   /** Secondary text. */
@@ -29,6 +31,9 @@ export const C = {
   /** Dimmed screen behind a sheet. */
   scrim: 'rgba(0,0,0,0.6)',
 } as const;
+
+/** The body map, from no sets to the muscle trained most. */
+export const SHADES = ['#232323', '#3A3A3A', '#646464', '#969696', '#C8C8C8', '#FAFAFA'] as const;
 
 export const TONE = {
   plain: { fg: C.text, bg: C.control },
