@@ -29,6 +29,15 @@ export function workoutSetCount(w: Workout): number {
   return w.exercises.reduce((sum, ex) => sum + ex.sets.filter(isWorkingSet).length, 0);
 }
 
+/** Hard sets: the working sets without care drills, warm-up drills and stretches. */
+export function hardSetCount(w: Workout): number {
+  return w.exercises.reduce((sum, ex) => {
+    // The owner's own exercises aren't in this list, and always count.
+    const def = findExercise(ex.exerciseId);
+    return def && isNonHardKind(def.kind) ? sum : sum + ex.sets.filter(isWorkingSet).length;
+  }, 0);
+}
+
 export function workoutDurationMs(w: Workout, now: number = Date.now()): number {
   return Math.max(0, (w.finishedAt ?? now) - w.startedAt);
 }
@@ -152,6 +161,7 @@ export interface WeekSummary {
   sessions: number;
   /** Gym time from start to finish, sport time as logged, rounded to minutes. */
   minutes: number;
+  /** Hard sets. */
   sets: number;
   volume: number;
 }
@@ -163,7 +173,7 @@ export function weekSummary(workouts: Workout[], mondayISO: string): WeekSummary
   let volume = 0;
   for (const w of week) {
     ms += w.kind === 'sport' ? (w.minutes ?? 0) * 60_000 : workoutDurationMs(w);
-    sets += workoutSetCount(w);
+    sets += hardSetCount(w);
     volume += workoutVolume(w);
   }
   return { sessions: week.length, minutes: Math.round(ms / 60_000), sets, volume };

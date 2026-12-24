@@ -14,7 +14,7 @@ import {
   plural,
   setLabels,
 } from '@/lib/format';
-import { detectPRs, e1rm, exerciseBests, exerciseSeries, muscleSets, workoutSetCount, workoutVolume } from '@/lib/stats';
+import { detectPRs, e1rm, exerciseBests, exerciseSeries, hardSetCount, muscleSets, weekSummary, workoutSetCount, workoutVolume } from '@/lib/stats';
 import type { Workout } from '@/lib/types';
 
 const get = (id: string) => EXERCISE_BY_ID[id];
@@ -88,6 +88,13 @@ describe('stats', () => {
     expect(detectPRs(gym('2026-11-22', [exercise('pullup', [[null, 10]])]), [belt, ...before], get).map((p) => p.kind)).toEqual(['reps']);
     // A weight that was forgotten once is not a record in reps.
     expect(detectPRs(gym('2026-11-22', [exercise('incline', [[null, 20]])]), [gym('2026-11-01', [exercise('incline', [[22, 8]])])], get)).toEqual([]);
+  });
+
+  it('leaves care drills out of the hard sets', () => {
+    const w = gym('2026-12-07', [exercise('c_er', [[null, 15], [null, 15]]), exercise('curl', [[12, 10]]), exercise('custom_x', [[10, 10]])]);
+    expect(workoutSetCount(w)).toBe(4);
+    expect(hardSetCount(w)).toBe(2);
+    expect(weekSummary([w], '2026-12-07').sets).toBe(2);
   });
 
   it('counts hard sets per muscle (helpers count half)', () => {
