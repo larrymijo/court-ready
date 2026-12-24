@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { QuickAdd } from '@/components/checkin/QuickAdd';
@@ -204,6 +204,10 @@ export default function CheckInScreen() {
               value={day.kcal}
               target={targets.kcal}
               amounts={[100, 250, 500]}
+              // For the whole card, in a fixed place: a button that comes and goes must not move the others.
+              action={lastEaten ? (
+                <Button variant="ghost" icon="arrow-undo" title="Undo" accessibilityLabel={`Undo ${lastEaten.label}`} onPress={takeBack} style={styles.undo} />
+              ) : null}
               onAdd={(n) => eat(`+${n} kcal`, { kcal: (day.kcal ?? 0) + n })}
               onSet={(kcal) => eat('calories', { kcal })}
             />
@@ -219,10 +223,9 @@ export default function CheckInScreen() {
               onSet={(proteinG) => eat('protein', { proteinG })}
             />
             <Divider />
-            <View style={styles.chips}>
-              {lastEaten ? <Chip icon="arrow-undo" label={`Undo ${lastEaten.label}`} onPress={takeBack} style={styles.chip} /> : null}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.meals} contentContainerStyle={styles.mealChips}>
               {meals.map((m) => (
-                <Chip key={m.id} label={m.name} accessibilityLabel={`Add ${m.name}: ${mealText(m)}`} onPress={() => eatMeal(m)} style={styles.chip} />
+                <Chip key={m.id} label={m.name} accessibilityLabel={`Add ${m.name}: ${mealText(m)}`} onPress={() => eatMeal(m)} />
               ))}
               <Chip
                 icon={meals.length ? 'create-outline' : 'add'}
@@ -231,7 +234,7 @@ export default function CheckInScreen() {
                 onPress={() => router.push('/meals')}
               />
               {plan?.articles?.includes('food') ? <Chip icon="book-outline" label="Food plan" onPress={() => router.push('/guide/food')} /> : null}
-            </View>
+            </ScrollView>
           </Card>
 
           <Card style={{ gap: S.sm }}>
@@ -300,7 +303,10 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.md },
   lineText: { flex: 1, minWidth: 0, gap: 2 },
   stepper: { width: 176, flexShrink: 0 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },
-  chip: { flexShrink: 1 },
+  // A 44 px target in a 22 px title row.
+  undo: { marginVertical: -11, paddingHorizontal: 10 },
+  // One line however many meals there are, scrolling to the edges of the card.
+  meals: { flexGrow: 0, marginHorizontal: -S.lg },
+  mealChips: { gap: S.sm, paddingHorizontal: S.lg },
   steps: { width: 92 },
 });

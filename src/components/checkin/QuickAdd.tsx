@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { NumInput } from '@/components/NumInput';
@@ -43,6 +43,7 @@ export function QuickAdd({
   target,
   amounts,
   amountUnit = '',
+  action,
   onAdd,
   onSet,
 }: {
@@ -53,6 +54,8 @@ export function QuickAdd({
   amounts: readonly number[];
   /** Behind the amount on a button: " g". */
   amountUnit?: string;
+  /** A small button next to the title. */
+  action?: ReactNode;
   onAdd: (amount: number) => void;
   /** Replaces the day's total; null when it is set to nothing. */
   onSet: (total: number | null) => void;
@@ -66,8 +69,11 @@ export function QuickAdd({
   };
   return (
     <View style={{ gap: S.sm }}>
-      <Row style={{ justifyContent: 'space-between' }} align="baseline">
-        <Txt v="h2">{title}</Txt>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Row gap={S.xs}>
+          <Txt v="h2">{title}</Txt>
+          {action}
+        </Row>
         <DayTotal value={value} target={target} unit={unit} />
       </Row>
       {target ? <ProgressBar value={(value ?? 0) / target} /> : null}
