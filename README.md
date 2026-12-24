@@ -9,10 +9,10 @@ It runs on iPhone and Android. It's built with Expo (React Native + TypeScript) 
 
 <p>
   <img src="docs/screenshots/today.png" width="200" alt="Today screen: week of the plan, weekly schedule and today's session" />
-  <img src="docs/screenshots/workout.png" width="200" alt="Logging a workout: sets, previous numbers, rest timer" />
+  <img src="docs/screenshots/workout.png" width="200" alt="Logging a workout: last time, today's target and the next set" />
   <img src="docs/screenshots/routine.png" width="200" alt="Routine preview with targets and coaching cues" />
   <img src="docs/screenshots/exercise.png" width="200" alt="Exercise technique: setup, how to do it, what to avoid" />
-  <img src="docs/screenshots/progress.png" width="200" alt="Progress: weigh-ins, weekly check-in and charts" />
+  <img src="docs/screenshots/progress.png" width="200" alt="Progress: totals, most trained muscles and training days" />
   <img src="docs/screenshots/guide.png" width="200" alt="The training guide inside the app" />
 </p>
 
@@ -94,16 +94,18 @@ the web app or the APK.
 
 **Learn and track**
 
-- 49 exercises with setup, how to do it, what to avoid and what to change if it hurts: 23 from the program, 7
-  shoulder-care drills and 19 swaps. Each one has its history, a progress chart and records (best weight, estimated
-  1-rep max, best volume).
+- 117 exercises with how-to text, most with a photo loop, plus 28 warm-up drills and stretches, and your own exercises.
+  Each exercise has its progress: estimated 1-rep max, top weight and volume over time, its records, and every session
+  with effort, rest and pain.
 - History of every workout (opened from Progress), with volume, duration and new personal records.
 - A daily check-in on one sheet: weight, sleep, calories, protein and steps, with your own meals as one-tap buttons. Today
   shows the day against the plan's targets (fewer calories on a rest day, fewer steps on a sport day), and past days can be
   opened and changed.
-- Progress: hard sets per muscle against the plan and sessions per week; and for your body the 7-day average weight and how
-  fast it changes, your waist, averages of food, steps and sleep, and a weekly check-in that tells you whether to change
-  your food.
+- Progress, in five views over one period (this week, 4 or 12 weeks, this plan, all time). **Overview:** sessions, hard
+  sets, volume and records next to the time before, and your training days week by week. **Muscles:** a body map of what
+  you train most, and every muscle against the plan. **Lifts:** who got stronger, by percent, and all records. **Body:**
+  the 7-day average weight and how fast it changes, your waist, averages of food, steps and sleep, and a weekly check-in
+  that tells you whether to change your food. **Sports:** how often, how long and how hard you play, and your runs.
 - The full guide in 18 short articles: how the plan works, your week, the 12 weeks, RIR, pain rules, shoulder and
   volleyball, elbows, why your chest lags, lifts to skip, warm-ups, technique, how to progress, recovery, food (2,100
   kcal, 165 g protein, 10,000 steps), tracking, when life gets in the way, swaps, and a cheat sheet.
