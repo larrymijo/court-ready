@@ -2,7 +2,7 @@
 
 This is the Court-Ready polish plan (first written 9 Nov 2026), revised on 11 Nov 2026 for a broader direction: the app becomes **Hybrid**, one place for sport and gym training in the same weekly plan. The file keeps its name so existing links still work.
 
-**Status on 24 Dec 2026.** Phases 0 to 7 are live in Hybrid (phase 6 since 23 Dec, phase 7 since 24 Dec). Phase 8 is on beta since 24 Dec and waits for the owner's trial on the phone. Phase 9 is built on its own branch (24 Dec) and not on beta yet.
+**Status on 24 Dec 2026.** Phases 0 to 7 are live in Hybrid (phase 6 since 23 Dec, phase 7 since 24 Dec). Phases 8 and 9 are on beta since 24 Dec and wait for the owner's trial on the phone.
 
 Design reference: [Court-Ready Monochrome canvas](https://claude.ai/artifact/2C6G8CAQJLNT8wrDwTv3LU) with eight screens. The new screens (plan list, week view, week editor, sport session) are drawn there at the start of their phase and agreed before they are built.
 
@@ -27,7 +27,7 @@ Design reference: [Court-Ready Monochrome canvas](https://claude.ai/artifact/2C6
 | 2. Exercise library | 5. Exercise library | Moved after plans and sports |
 | 4. Workout flow | 7. Workout flow | Unchanged; live in the main app since 24 Dec |
 | 5. Daily check-in | 8. Daily check-in | Unchanged |
-| 6. Stats | 9. Stats | Adds sports; built, not released |
+| 6. Stats | 9. Stats | Adds sports |
 | 7. Smarter suggestions | 10. Exercise suggestions | Unchanged |
 | | 11. Plan suggestions | New |
 | 8. Later | 12. Later | Adds items |
@@ -481,7 +481,7 @@ Done when: a full check-in takes under 15 seconds with one hand, and your old we
 
 Data checks: every weigh-in and waist value from before is there with the same date and number.
 
-### Phase 9. Stats (was phase 6)
+### Phase 9. Stats (was phase 6, on beta since 24 Dec)
 
 You get: a Progress tab that answers "what have I trained most", "am I getting stronger", "is my body changing" and "how much sport am I doing".
 
