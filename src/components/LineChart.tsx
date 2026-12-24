@@ -12,13 +12,18 @@ export interface ChartPoint {
   y: number;
 }
 
-/** Small line chart: time on x, one measure on y, labels at the extremes. The series is white. */
+/**
+ * Small line chart: time on x, one measure on y, labels at the extremes. The series is white. With
+ * `dots`, the single measurements are drawn in grey under a line that is their average.
+ */
 export function LineChart({
   points,
+  dots,
   height = 160,
   formatY = (v: number) => String(Math.round(v)),
 }: {
   points: ChartPoint[];
+  dots?: ChartPoint[];
   height?: number;
   formatY?: (v: number) => string;
 }) {
@@ -34,10 +39,11 @@ export function LineChart({
   if (width > 0 && points.length > 0) {
     const xs = points.map((p) => p.x);
     const ys = points.map((p) => p.y);
+    const all = [...ys, ...(dots ?? []).map((p) => p.y)];
     const minX = Math.min(...xs);
     const maxX = Math.max(...xs);
-    let minY = Math.min(...ys);
-    let maxY = Math.max(...ys);
+    let minY = Math.min(...all);
+    let maxY = Math.max(...all);
     if (minY === maxY) {
       minY -= 1;
       maxY += 1;
@@ -75,10 +81,11 @@ export function LineChart({
             {formatY(lo)}
           </SvgText>
         ) : null}
+        {dots?.map((p, i) => <Circle key={i} cx={sx(p.x)} cy={sy(p.y)} r={2} fill={C.textFaint} />)}
         {points.length > 1 ? (
           <Path d={d} stroke={C.text} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
         ) : null}
-        {points.map((p, i) => (
+        {(dots ? [last] : points).map((p, i) => (
           <Circle
             key={i}
             cx={sx(p.x)}
