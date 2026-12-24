@@ -98,8 +98,12 @@ the web app or the APK.
   shoulder-care drills and 19 swaps. Each one has its history, a progress chart and records (best weight, estimated
   1-rep max, best volume).
 - History of every workout (opened from Progress), with volume, duration and new personal records.
-- Progress: morning weigh-ins, weekly average weight and waist charts, a weekly check-in that tells you whether to change
-  your food, hard sets per muscle against the plan, and workouts per week.
+- A daily check-in on one sheet: weight, sleep, calories, protein and steps, with your own meals as one-tap buttons. Today
+  shows the day against the plan's targets (fewer calories on a rest day, fewer steps on a sport day), and past days can be
+  opened and changed.
+- Progress: hard sets per muscle against the plan and sessions per week; and for your body the 7-day average weight and how
+  fast it changes, your waist, averages of food, steps and sleep, and a weekly check-in that tells you whether to change
+  your food.
 - The full guide in 18 short articles: how the plan works, your week, the 12 weeks, RIR, pain rules, shoulder and
   volleyball, elbows, why your chest lags, lifts to skip, warm-ups, technique, how to progress, recovery, food (2,100
   kcal, 165 g protein, 10,000 steps), tracking, when life gets in the way, swaps, and a cheat sheet.

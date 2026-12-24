@@ -2,7 +2,7 @@
 
 This is the Court-Ready polish plan (first written 9 Nov 2026), revised on 11 Nov 2026 for a broader direction: the app becomes **Hybrid**, one place for sport and gym training in the same weekly plan. The file keeps its name so existing links still work.
 
-**Status on 23 Dec 2026.** Phases 0 to 6 are live in Hybrid (phase 5 since 20 Nov, phase 6 since 23 Dec). Phase 7 is on beta since 23 Dec and waits for the owner's trial on the phone, with music playing to test the end-of-rest sound.
+**Status on 23 Dec 2026.** Phases 0 to 6 are live in Hybrid (phase 5 since 20 Nov, phase 6 since 23 Dec). Phase 7 is on beta since 23 Dec and waits for the owner's trial on the phone, with music playing to test the end-of-rest sound. Phase 8 is built on a branch on top of phase 7 and is not on beta yet.
 
 Design reference: [Court-Ready Monochrome canvas](https://claude.ai/artifact/2C6G8CAQJLNT8wrDwTv3LU) with eight screens. The new screens (plan list, week view, week editor, sport session) are drawn there at the start of their phase and agreed before they are built.
 
@@ -464,15 +464,15 @@ Done when: a full session can be logged without the keyboard, the timer shows th
 
 Data checks: old sets without times or rest still open and count; backups from every earlier data version import.
 
-### Phase 8. Daily check-in (was phase 5)
+### Phase 8. Daily check-in (was phase 5, built, not on beta yet)
 
 You get: one sheet for weight, sleep, calories, protein and steps, opened from Today.
 
 Work:
 - `DayLog` replaces `BodyEntry` (section 12), with a new data version. Existing weigh-ins and waist values move across.
-- Check-in sheet as on the canvas: weight stepper with the 7-day average, sleep length and a 1 to 5 "rested" score, calories and protein with quick-add amounts and your own presets, steps typed in. Past days are editable.
+- Check-in sheet as on the canvas: weight stepper with the 7-day average, sleep length and a 1 to 5 "rested" score, calories and protein with quick-add amounts and your own presets, steps typed in. Past days are editable. Not on the canvas: your meals have a small page of their own, and the sheet asks for your waist every two weeks.
 - Today shows four tiles with today's values, against the active plan's targets when it has them. On a day with a planned sport, the steps target uses the plan's sport-day number (Court-Ready: 7,000).
-- Progress, Body view: weight with a 7-day average line and weekly rate, waist, calorie and protein averages, step average, sleep average.
+- Progress, Body view: weight with a 7-day average line and weekly rate, waist, calorie and protein averages, step average, sleep average. The weekly check-in uses the same weekly rate and shows for plans with the food plan.
 - Backup export and import include the new data.
 
 Needs: phase 1; plan targets come from phase 3.
@@ -633,9 +633,9 @@ planState: Record<string, { start: string; leftAtWeek?: number }>;
 planDraft?: Plan;                      // the plan being edited, until Save or Discard
 customExercises: ExerciseDef[];        // ids start with "custom_"; removed ones are kept as archived
 workouts: Workout[];                   // gym and sport sessions; sets gain doneAt and restSec
-dayLogs: DayLog[];                     // replaces body[]
+dayLogs: DayLog[];                     // replaces body[], which phase 8 still writes for one release
 settings: Settings;                    // programStart kept one release after phase 3;
-                                       // + restSound, restFullScreen, restByExercise, suggestions
+                                       // + restSound, restFullScreen, restByExercise, mealPresets, suggestions
 
 // ExerciseDef gains
 kind: 'standard' | 'care' | 'drill' | 'stretch';    // drills and stretches never count as hard sets

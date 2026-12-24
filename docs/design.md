@@ -42,6 +42,7 @@ Monochrome, iPhone first. The screens are drawn on the [Court-Ready Monochrome c
 |---|---|
 | Done | White filled circle with a black check |
 | Selected, today | White fill with black text |
+| Suggested, not entered yet | Grey number |
 | Gym day, sport day | Filled dot, ring |
 | Warm-up set | Outlined "W" badge |
 | Superset partner | Outlined exercise badge ("5a"); a straight set's badge is filled |
@@ -50,6 +51,6 @@ Monochrome, iPhone first. The screens are drawn on the [Court-Ready Monochrome c
 | Good, careful, stop (guide notes and tables) | A small icon before the text; red only for pain 4+ |
 | Link in text | Underlined |
 | Up or down | Sign and number, never red or green |
-| Chart series | White line or bar; grey for reference and targets |
+| Chart series | White line or bar; grey for reference, targets and the single measurements behind an average |
 
 **Navigation:** four tabs: Today, Plan, Progress, Library. History becomes a view inside Progress. The guide and the exercise list live in Library. Settings stays behind the icon on Today.
