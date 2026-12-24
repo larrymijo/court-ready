@@ -2,7 +2,7 @@
 
 This is the Court-Ready polish plan (first written 9 Nov 2026), revised on 11 Nov 2026 for a broader direction: the app becomes **Hybrid**, one place for sport and gym training in the same weekly plan. The file keeps its name so existing links still work.
 
-**Status on 24 Dec 2026.** Phases 0 to 7 are live in Hybrid (phase 6 since 23 Dec, phase 7 since 24 Dec). Phases 8 and 9 are on beta since 24 Dec and wait for the owner's trial on the phone.
+**Status on 24 Dec 2026.** Phases 0 to 7 are live in Hybrid (phase 6 since 23 Dec, phase 7 since 24 Dec). Phases 8 and 9 are on beta since 24 Dec and wait for the owner's trial on the phone. Phase 10 is drawn on the canvas since 24 Dec and waits for the owner's OK.
 
 Design reference: [Court-Ready Monochrome canvas](https://claude.ai/artifact/2C6G8CAQJLNT8wrDwTv3LU) with eight screens. The new screens (plan list, week view, week editor, sport session) are drawn there at the start of their phase and agreed before they are built.
 
@@ -520,6 +520,19 @@ Work:
 - At the end of a workout it can offer up to three additions for muscles that are below the plan this week.
 - The picker gets a Recommended section.
 - README and screenshots refreshed.
+
+Drawn on the canvas on 24 Dec (row "Phase 10 · exercise suggestions", nine screens), waiting for the owner's OK. What the drawings settle:
+- Every suggestion has two lines: how it is like the exercise it replaces ("Same kind of press, on a machine", or "Also trains the chest"), and your history with it ("Last time 35 kg × 14", or "New to you").
+- The swap sheet shows the three best. One of them always uses other equipment where there is any, because the first choice may be taken. "Browse all exercises" opens the picker with up to six under Recommended, and the exercise page lists up to four.
+- Order: the fixed swap list of today, then the same movement, the same muscle, exercises with history, equipment you have used. What is already in the workout is left out; what is due later in the week says so and ranks lower.
+- A lift that is hard on a joint (the guide's "Lifts to skip for now") is never suggested in place of one that isn't. Movements for another part of the same muscle group don't replace each other: no shrugs for rows, no front raises for side raises.
+- Pain 4+: the red card moves to the top of the page and lists what is easier on the joint the exercise loads most, then on the second one. When nothing is easier it says so and tells you to leave the exercise out. The big button goes to the next exercise instead of logging another set. Where it hurts is not asked, and nothing new is saved.
+- After pain 3 or more, today or last time, the swap sheet and the picker put the easier ones first. After pain 4+ the exercise's page has "See easier swaps" the next time.
+- End of a workout: a page of its own once the last set is logged, before the cool-down. It comes only when a muscle would end the week under 85% of the plan and at least two hard sets short, with the sessions still planned counted in. "Finish workout" stays the big button; after Add it becomes "Next: …".
+- It offers up to three exercises with up to three sets each: first what was left out this week, then exercises of the plan, then ones with history. Never in a lighter week or in game mode, no leg work the day before a planned sport, and nothing that hurt (3 or more) last time.
+- Adding to a workout: the picker's Recommended section shows the same muscles and exercises, and is not there when nothing is short. In the plan editor the picker stays as it is, because help with plans is phase 11.
+- Your own exercises have no movement or joint tags. They are suggested by muscle, after the Library's, and never as easier on a joint.
+- The joint tags are a load of 0 to 3 for shoulder, elbow, lower back and knee. They follow the guide's pages on the shoulder, the elbows and the lifts to skip.
 
 Needs: phases 5 and 9.
 
