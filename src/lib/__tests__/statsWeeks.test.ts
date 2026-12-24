@@ -1,0 +1,153 @@
+import { describe, expect, it } from '@jest/globals';
+
+import { COURT_READY_PLAN as PLAN } from '@/data/plan-templates/court-ready';
+import { basketball, bonus, gym, lower, sport, upperA, upperB, volleyball } from '@/lib/__fixtures__/training';
+import { firstSessionDay, periodOptions, type PeriodId } from '@/lib/statsPeriod';
+import { planComparison, sessionTotals, trainingWeeks } from '@/lib/statsWeeks';
+import type { Workout } from '@/lib/types';
+
+// Court-Ready plans Mon Upper A, Tue volleyball, Wed Lower, Fri basketball, Sat Upper B; Thu and Sun are optional.
+const SUN = '2026-12-13';
+const state = { start: '2026-10-12' };
+
+/** A full week of the plan, from its Monday. */
+function fullWeek(mon: string, tue: string, wed: string, fri: string, sat: string): Workout[] {
+  return [
+    gym(mon, [], upperA),
+    sport(tue, 'volleyball', volleyball),
+    gym(wed, [], lower),
+    sport(fri, 'basketball', basketball),
+    gym(sat, [], upperB),
+  ];
+}
+const W6 = fullWeek('2026-11-16', '2026-11-17', '2026-11-18', '2026-11-20', '2026-11-21');
+const W7 = fullWeek('2026-11-23', '2026-11-24', '2026-11-25', '2026-11-27', '2026-11-28');
+const W8 = fullWeek('2026-11-30', '2026-12-01', '2026-12-02', '2026-12-04', '2026-12-05');
+const W9 = fullWeek('2026-12-07', '2026-12-08', '2026-12-09', '2026-12-11', '2026-12-12');
+
+function weeksOf(id: PeriodId, today: string, workouts: Workout[], start = state, plan = PLAN) {
+  const period = periodOptions({ today, workouts, plan, state: start }).find((p) => p.id === id)!;
+  const weeks = trainingWeeks({ period, workouts, plan, state: start });
+  return { period, weeks, totals: sessionTotals(weeks), comparison: planComparison(weeks, period, firstSessionDay(workouts)) };
+}
+/** One letter per day: G gym, S sport, B both, - missed, . nothing. */
+const marks = (w: ReturnType<typeof trainingWeeks>[number]) =>
+  w.days.map((d) => (d.gym && d.sport ? 'B' : d.gym ? 'G' : d.sport ? 'S' : d.missed ? '-' : '.')).join('');
+
+describe('trainingWeeks', () => {
+  it('counts planned sessions, and what came on top', () => {
+    const extra = [gym('2026-11-19', [], bonus), sport('2026-11-22', 'running'), gym('2026-12-10', [], bonus), sport(SUN, 'running')];
+    const missed = W8.filter((w) => w.sessionId !== 'lower');
+    const { weeks, totals } = weeksOf('4w', SUN, [...W6, ...W7, ...missed, ...W9, ...extra]);
+    expect(weeks.map((w) => w.monday)).toEqual(['2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07']);
+    expect(weeks.map(marks)).toEqual(['GSGGSGS', 'GSG.SG.', 'GS-.SG.', 'GSGGSGS']);
+    expect(weeks.map((w) => [w.done.gym + w.done.sport, w.planned.gym + w.planned.sport])).toEqual([[5, 5], [5, 5], [4, 5], [5, 5]]);
+    expect(totals).toEqual({
+      planned: { gym: 12, sport: 8 },
+      done: { gym: 11, sport: 8 },
+      trained: { gym: 13, sport: 10 },
+      extra: { gym: 2, sport: 2 },
+    });
+    expect(weeks.map((w) => [w.planWeek, w.phase, w.lighter])).toEqual([
+      [6, 'build', false],
+      [7, 'deload', true],
+      [8, 'push', false],
+      [9, 'push', false],
+    ]);
+  });
+
+  it('counts a session done on another day of its week, and marks no day as missed', () => {
+    const { weeks, totals } = weeksOf('4w', SUN, [...W6, ...W7, ...W8, ...W9.filter((w) => w.sessionId !== 'uppera'), gym('2026-12-10', [], upperA)]);
+    expect(marks(weeks[3])).toBe('.SGGSG.');
+    expect(totals.done).toEqual(totals.planned);
+    expect(totals.extra).toEqual({ gym: 0, sport: 0 });
+  });
+
+  it('shows a day with gym and sport as both', () => {
+    const { weeks } = weeksOf('4w', SUN, [...W6, ...W9, sport('2026-12-12', 'running')]);
+    expect(marks(weeks[3])).toBe('GSG.SB.');
+  });
+
+  it("doesn't count today's and later sessions as missed, but shows them as open", () => {
+    // Wednesday 9 Dec, before training: the period starts on Wednesday 11 Nov.
+    const history = [...W6, ...W7, ...W8, ...W9.slice(0, 2), gym('2026-08-03')];
+    const { period, weeks, totals } = weeksOf('4w', '2026-12-09', history);
+    expect(period.from).toBe('2026-11-11');
+    expect(weeks).toHaveLength(5);
+    const now = weeks[4];
+    expect(marks(now)).toBe('GS.....');
+    expect(now.planned).toEqual({ gym: 1, sport: 1 });
+    expect(now.days.map((d) => (d.open.gym ? 'g' : d.open.sport ? 's' : '.')).join('')).toBe('..g.sg.');
+    // Of the first week only Wednesday to Sunday count: Lower, basketball and Upper B, none of them done.
+    expect(marks(weeks[0])).toBe('..-.--.');
+    expect(weeks[0].planned).toEqual({ gym: 2, sport: 1 });
+    expect(weeks[0].days.map((d) => d.inside)).toEqual([false, false, true, true, true, true, true]);
+    expect(totals.done).toEqual({ gym: 10, sport: 7 });
+  });
+
+  it('counts a session done early as planned and done', () => {
+    // Saturday's Upper B on Thursday; it is Friday, so the period starts on Saturday 14 Nov.
+    const before = gym('2026-11-14', [], upperB);
+    const { totals } = weeksOf('4w', '2026-12-11', [before, ...W6, ...W7, ...W8, ...W9.slice(0, 4), gym('2026-12-10', [], upperB)]);
+    expect(totals.done).toEqual(totals.planned);
+    expect(totals.extra).toEqual({ gym: 0, sport: 0 });
+  });
+
+  it('counts the whole week in "This week"', () => {
+    const { weeks, totals } = weeksOf('week', '2026-12-09', [...W8, ...W9.slice(0, 2)]);
+    expect(weeks).toHaveLength(1);
+    expect(totals.planned).toEqual({ gym: 3, sport: 2 });
+    expect(totals.done).toEqual({ gym: 1, sport: 1 });
+    expect(weeks[0].workouts.map((w) => w.workout.id)).toEqual(['uppera', 'lower', 'upperb']);
+  });
+
+  it("asks nothing of weeks before the plan started or in which another plan was followed", () => {
+    const other = [gym('2026-11-23', [], { planId: 'definition', sessionId: 'push' })];
+    const { weeks, totals } = weeksOf('4w', SUN, [...W6, ...other, ...W8, ...W9], { start: '2026-11-23' });
+    expect(weeks.map((w) => w.covered)).toEqual([false, false, true, true]);
+    expect(weeks[0].planned).toEqual({ gym: 0, sport: 0 });
+    expect(marks(weeks[1])).toBe('G......');
+    expect(totals.extra).toEqual({ gym: 4, sport: 2 });
+  });
+
+  it('works without a plan and without sessions', () => {
+    const period = periodOptions({ today: SUN, workouts: [] })[1];
+    const weeks = trainingWeeks({ period, workouts: [] });
+    expect(weeks.map(marks)).toEqual(['.......', '.......', '.......', '.......']);
+    expect(planComparison(weeks, period, null)).toBeNull();
+  });
+});
+
+describe('planComparison', () => {
+  const four = [...W6, ...W7, ...W8, ...W9];
+
+  it('covers the whole period when the plan was in use all the time', () => {
+    const { comparison } = weeksOf('4w', SUN, [gym('2026-08-03'), ...four, sport(SUN, 'running')]);
+    expect(comparison).toMatchObject({ weeks: 4, whole: true });
+    expect(comparison!.has('2026-11-16')).toBe(true);
+    expect(comparison!.has('2026-11-15')).toBe(false);
+  });
+
+  it('leaves out the time before the first session', () => {
+    const { comparison } = weeksOf('12w', SUN, [...four, sport(SUN, 'running')], { start: '2026-11-16' });
+    expect(comparison).toMatchObject({ weeks: 4, whole: true });
+  });
+
+  it('compares the covered part when the plan started a little later than the period', () => {
+    const { comparison } = weeksOf('4w', SUN, [gym('2026-08-03'), ...four, sport(SUN, 'running')], { start: '2026-11-23' });
+    expect(comparison).toMatchObject({ weeks: 3, whole: false });
+    expect(comparison!.has('2026-11-21')).toBe(false);
+    expect(comparison!.has('2026-11-23')).toBe(true);
+  });
+
+  it('gives none when the plan was in use for too little of the period', () => {
+    expect(weeksOf('4w', SUN, [gym('2026-08-03'), ...four, sport(SUN, 'running')], { start: '2026-11-30' }).comparison).toBeNull();
+    expect(weeksOf('12w', SUN, [gym('2026-08-03'), ...four], { start: '2026-10-05' }).comparison).toMatchObject({ weeks: 10, whole: false });
+    expect(weeksOf('all', SUN, [gym('2026-08-03'), ...four]).comparison).toBeNull();
+  });
+
+  it('gives none for a plan with only optional sessions', () => {
+    const optional = { ...PLAN, week: PLAN.week.map((d) => ({ ...d, sessions: d.sessions.map((s) => ({ ...s, optional: true })) })) };
+    expect(weeksOf('4w', SUN, four, state, optional).comparison).toBeNull();
+  });
+});
