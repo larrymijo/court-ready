@@ -12,11 +12,14 @@ Monochrome, iPhone first. The screens are drawn on the [Court-Ready Monochrome c
 | `track` | `#2A2A2A` | Progress tracks, selected segment |
 | `hairline` | `#222222` | Dividers inside cards |
 | `outline` | `#3A3A3A` | Outlined buttons, empty check circles |
+| `mid` | `#7A7A7A` | A second kind of bar next to a white one |
 | `text` | `#FAFAFA` | Primary text, primary button fill, done marks |
 | `textMuted` | `#B3B3B3` | Secondary text |
 | `textFaint` | `#8C8C8C` | Labels, captions (passes 4.5:1 on `bg`, `surface` and `control`) |
 | `onAccent` | `#000000` | Text on white |
 | `danger` | `#FF453A` | Pain 4+ and delete only |
+
+The body map has six greys, from no sets to the muscle trained most: `#232323`, `#3A3A3A`, `#646464`, `#969696`, `#C8C8C8`, `#FAFAFA`.
 
 **Type:** system font (SF Pro on iPhone), tabular numbers everywhere.
 
@@ -43,14 +46,19 @@ Monochrome, iPhone first. The screens are drawn on the [Court-Ready Monochrome c
 | Done | White filled circle with a black check |
 | Selected, today | White fill with black text |
 | Suggested, not entered yet | Grey number |
-| Gym day, sport day | Filled dot, ring |
+| Gym day, sport day | Filled dot, ring; a dot in a ring for both |
+| Planned: not done, still to come | Short line; dark dot or ring |
 | Warm-up set | Outlined "W" badge |
 | Superset partner | Outlined exercise badge ("5a"); a straight set's badge is filled |
-| Record | Small outlined "PR" tag |
+| Record | Small outlined tag; on a chart a filled mark among rings |
+| Below plan, above plan | Small outlined tag; the plan's number is a notch on the bar |
 | Phase | Text label, no colour |
 | Good, careful, stop (guide notes and tables) | A small icon before the text; red only for pain 4+ |
 | Link in text | Underlined |
 | Up or down | Sign and number, never red or green |
-| Chart series | White line or bar; grey for reference, targets and the single measurements behind an average |
+| Chart series | White line or bar; grey for reference, targets, sessions that were light on purpose, and the single measurements behind an average |
+| Sports on a chart | Always the same: volleyball white, basketball grey, running outlined, football outlined with a dot |
 
-**Navigation:** four tabs: Today, Plan, Progress, Library. History becomes a view inside Progress. The guide and the exercise list live in Library. Settings stays behind the icon on Today.
+**Charts:** few columns stand in equal slots, more reach from edge to edge, and past about 13 weeks they scroll sideways, open at the latest and say so underneath. Numbers stand on the chart only where they are read: the ends of a line, the top of a bar. Every chart says what it shows to a screen reader.
+
+**Navigation:** four tabs: Today, Plan, Progress, Library. History opens from the clock button on Progress. The guide and the exercise list live in Library. Settings stays behind the icon on Today.
