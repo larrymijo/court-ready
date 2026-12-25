@@ -1,5 +1,5 @@
 import { sportDef } from '@/data/sports';
-import { defaultRest, isLoggableExercise } from '@/lib/exerciseCatalog';
+import { defaultGoal, isLoggableExercise } from '@/lib/exerciseCatalog';
 import { uid } from '@/lib/id';
 import { daySessions, findSportSession, findWorkout, resolveSession, sessionKey, sessionRefId, workoutHardSets } from '@/lib/plans';
 import { plannedMuscleSets } from '@/lib/stats';
@@ -184,8 +184,7 @@ export function addExercisesToWorkout(
     if (existing.has(id) || !isLoggableExercise(ex)) continue;
     while (keys.has(String(next))) next++;
     items.push({
-      key: String(next++), exerciseId: id, sets: 3, repsMin: ex.isolation ? 10 : 8,
-      repsMax: ex.isolation ? 15 : 12, rir: '2', restSec: defaultRest(ex), cue: ex.dose ?? '',
+      key: String(next++), exerciseId: id, sets: 3, ...defaultGoal(ex), cue: ex.dose ?? '',
       ...(ex.perSide && { perSide: true }),
     });
   }

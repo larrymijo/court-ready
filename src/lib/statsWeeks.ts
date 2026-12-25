@@ -57,7 +57,7 @@ export const sumCounts = (list: readonly KindCount[]): KindCount =>
  * Whether the plan was the one in use in a week. Its own sessions say so best: they still do after its
  * start was moved. Without any, it counts from its start on, unless that was another plan's week.
  */
-function planInUse(plan: Plan, state: PlanState | undefined, monday: string, sessions: readonly Workout[]): boolean {
+export function planInUse(plan: Plan, state: PlanState | undefined, monday: string, sessions: readonly Workout[]): boolean {
   if (sessions.some((w) => w.planId === plan.id)) return true;
   if (!state || typeof state.start !== 'string' || monday < mondayOfISO(state.start)) return false;
   return !sessions.some((w) => w.planId);

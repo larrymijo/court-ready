@@ -35,6 +35,12 @@ export function defaultRest(exercise: ExerciseDef): number {
   return exercise.isolation ? 75 : 120;
 }
 
+/** What to aim for with an exercise that no plan gives a goal, apart from the number of sets. */
+export function defaultGoal(exercise: ExerciseDef): { repsMin: number; repsMax: number; rir: string; restSec: number } {
+  const [repsMin, repsMax] = exercise.isolation ? [10, 15] : [8, 12];
+  return { repsMin, repsMax, rir: '2', restSec: defaultRest(exercise) };
+}
+
 export interface CustomExerciseInput {
   name: string;
   primary: MuscleGroup;
