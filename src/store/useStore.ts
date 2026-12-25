@@ -23,6 +23,7 @@ import type {
   Plan,
   PlanState,
   RoutineId,
+  SetTarget,
   Settings,
   SportId,
   Workout,
@@ -115,7 +116,8 @@ interface State {
   renameWorkout: (name: string) => void;
 
   addExercise: (exerciseId: string) => void;
-  addExercises: (exerciseIds: string[]) => number;
+  /** Adds exercises at the end of the workout in progress. One with a goal gets its sets and target, as from a plan. */
+  addExercises: (exerciseIds: string[], goals?: Record<string, ExerciseGoal>) => number;
   addPlanExercises: (planId: string, workoutId: string, exerciseIds: string[]) => number;
   addDraftExercises: (workoutId: string, exerciseIds: string[]) => number;
   createCustomExercise: (input: CustomExerciseInput) => { ok: true; id: string } | { ok: false; error: string };
@@ -337,6 +339,22 @@ function freeExercise(ex: ExerciseDef, workouts: Workout[]): WorkoutExercise {
   };
 }
 
+/** What an added exercise aims for. */
+export interface ExerciseGoal {
+  target: SetTarget;
+  restSec: number;
+}
+
+/** An added exercise with a goal, its weight worked out from the history like one of the plan's. */
+function goalExercise(ex: ExerciseDef, { target, restSec }: ExerciseGoal, active: Workout, plans: Plan[], workouts: Workout[]): WorkoutExercise {
+  const { weight } = exerciseTargets(ex, target, recentSessions(ex.id, workouts), {
+    now: active.startedAt,
+    phase: active.phase,
+    progression: plans.find((p) => p.id === active.planId)?.progression,
+  });
+  return { ...freeExercise(ex, workouts), restSec, target, sets: Array.from({ length: target.sets }, () => newSet(weight)) };
+}
+
 function mapExercise(
   active: Workout | null,
   workoutExerciseId: string,
@@ -476,11 +494,12 @@ export const useStore = create<State>()(
 
       addExercise: (exerciseId) => { get().addExercises([exerciseId]); },
 
-      addExercises: (exerciseIds) => {
-        const { active, workouts, customExercises } = get();
+      addExercises: (exerciseIds, goals) => {
+        const { active, workouts, customExercises, plans } = get();
         if (!active) return 0;
         const additions = [...new Set(exerciseIds)].map((id) => findExercise(id, customExercises))
-          .filter(isLoggableExercise).map((ex) => freeExercise(ex, workouts));
+          .filter(isLoggableExercise)
+          .map((ex) => (goals?.[ex.id] ? goalExercise(ex, goals[ex.id], active, plans, workouts) : freeExercise(ex, workouts)));
         if (additions.length) set({ active: { ...active, exercises: [...active.exercises, ...additions] } });
         return additions.length;
       },
