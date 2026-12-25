@@ -69,22 +69,32 @@ function setScore(def: ExerciseDef, measure: LiftMeasure, { weight, reps }: SetV
   return (BODY_KG + weight) * (1 + reps / 30);
 }
 
+function bestOf(def: ExerciseDef, measure: LiftMeasure, sets: readonly WorkoutSet[]): { score: number; best: SetValue } {
+  let score = -1;
+  let best: SetValue = { weight: 0, reps: 0 };
+  for (const set of sets) {
+    const value = { weight: set.weight ?? 0, reps: set.reps ?? 0 };
+    const n = setScore(def, measure, value);
+    if (n > score) {
+      score = n;
+      best = value;
+    }
+  }
+  return { score, best };
+}
+
+/** The best of the working sets of one session. */
+export function bestSet(def: ExerciseDef, sets: readonly WorkoutSet[]): SetValue {
+  return bestOf(def, measureOf(def, sets), sets).best;
+}
+
 type RawSession = Omit<LiftSession, 'score' | 'best' | 'record'>;
 
 function toHistory(def: ExerciseDef, raw: readonly RawSession[]): LiftHistory {
   const measure = measureOf(def, raw.flatMap((s) => s.sets));
   let record = 0;
   const sessions = raw.map((s, i): LiftSession => {
-    let score = -1;
-    let best: SetValue = { weight: 0, reps: 0 };
-    for (const set of s.sets) {
-      const value = { weight: set.weight ?? 0, reps: set.reps ?? 0 };
-      const n = setScore(def, measure, value);
-      if (n > score) {
-        score = n;
-        best = value;
-      }
-    }
+    const { score, best } = bestOf(def, measure, s.sets);
     const isRecord = i > 0 && score > record + 1e-9;
     record = Math.max(record, score);
     return { ...s, score, best, record: isRecord };

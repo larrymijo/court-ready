@@ -77,11 +77,14 @@ export function plural(n: number, word: string, pluralWord = `${word}s`): string
   return `${n} ${n === 1 ? word : pluralWord}`;
 }
 
-/** "Upper", "Upper and Lower", "Push, Pull and Legs". */
-export function listWithAnd(names: readonly string[]): string {
+/** "Upper", "Upper and Lower", "Push, Pull and Legs"; with 'or', "Push, Pull or Legs". */
+export function listWithAnd(names: readonly string[], word: 'and' | 'or' = 'and'): string {
   if (names.length <= 1) return names.join('');
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return `${names.slice(0, -1).join(', ')} ${word} ${names[names.length - 1]}`;
 }
+
+/** Keeps a short text on one line: "last time 22.5 kg × 15" moves to the next line as a whole. */
+export const unbroken = (text: string): string => text.replace(/ /g, '\u00A0');
 
 /** Signed kg change with a real minus sign: "−0.9 kg", "+0.4 kg". */
 export function formatChange(kg: number): string {
