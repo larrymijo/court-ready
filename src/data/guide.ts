@@ -230,7 +230,7 @@ export const ARTICLES: Article[] = [
           ],
           [
             '4+',
-            'Or any pain that is sharp, pinching, or worse the next morning. **Stop that exercise today.** Next time use less weight, a shorter range, or the swap. If it keeps happening for 2–3 sessions, see a physiotherapist.',
+            'Or any pain that is sharp, pinching, or worse the next morning. **Stop that exercise today.** The app lists what is easier on the joint. Next time use less weight, a shorter range, or the swap. If it keeps happening for 2–3 sessions, see a physiotherapist.',
           ],
         ],
         tones: ['ok', 'warn', 'stop'],
@@ -684,7 +684,7 @@ export const ARTICLES: Article[] = [
           '**Waist:** every 2 weeks, in the morning, tape at belly-button height, relaxed. The daily check-in asks for it when it’s time.',
           '**Photos:** every 4 weeks — same light, same poses (front, side, back).',
           '**Your log:** are your weights and reps going up? Progress → Lifts ranks every lift, and each exercise page has its chart.',
-          '**Your sets:** does every muscle get what the plan asks for? Progress → Muscles shows it, and flags what is below plan.',
+          '**Your sets:** does every muscle get what the plan asks for? Progress → Muscles shows it, and flags what is below plan. If a muscle would end the week short, the app offers a few extra sets after your last set.',
         ],
       },
       { t: 'h', text: 'Read the signs' },
@@ -757,7 +757,7 @@ export const ARTICLES: Article[] = [
     blocks: [
       {
         t: 'p',
-        text: 'Machine busy, missing, or uncomfortable? Use the first swap that’s available and pain-free. During a workout, open an exercise’s menu and tap Swap.',
+        text: 'Machine busy, missing, or uncomfortable? Use the first swap that’s available and pain-free. During a workout, open an exercise’s menu and tap Swap: the best matches come first, each with a reason and what you lifted last time. Every exercise page lists its swaps too.',
       },
       {
         t: 'table',

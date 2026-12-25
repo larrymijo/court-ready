@@ -10,6 +10,8 @@ It runs on iPhone and Android. It's built with Expo (React Native + TypeScript) 
 <p>
   <img src="docs/screenshots/today.png" width="200" alt="Today screen: week of the plan, weekly schedule and today's session" />
   <img src="docs/screenshots/workout.png" width="200" alt="Logging a workout: last time, today's target and the next set" />
+  <img src="docs/screenshots/swap.png" width="200" alt="Swapping an exercise: the best matches first, each with a reason" />
+  <img src="docs/screenshots/end.png" width="200" alt="After the last set: extra sets for two muscles that are below plan this week" />
   <img src="docs/screenshots/routine.png" width="200" alt="Routine preview with targets and coaching cues" />
   <img src="docs/screenshots/exercise.png" width="200" alt="Exercise technique: setup, how to do it, what to avoid" />
   <img src="docs/screenshots/progress.png" width="200" alt="Progress: totals, most trained muscles and training days" />
@@ -88,9 +90,13 @@ the web app or the APK.
   or two weeks away. Deload weeks keep your weights.
 - Warm-up sets worked out from your working weight and what you already trained that day, added with one tap, plus the
   8-minute warm-up checklist.
-- A pain rating (0–10) for each exercise. At 4 or more it tells you to stop and offers shoulder- or elbow-friendly swaps.
-- Swap or add exercises, add notes, keep the screen on. Sets logged before a swap stay with the exercise they were done
-  on. A workout in progress survives closing the app.
+- A pain rating (0–10) for each exercise. At 4 or more it tells you to stop, lists what is easier on the joint that hurts
+  and goes on with the next exercise.
+- Swaps that say why: the three best matches first, how each one is like the exercise it replaces, and what you lifted
+  last time. Sets logged before a swap stay with the exercise they were done on.
+- After the last set, up to three short additions for muscles that would end the week below plan, such as what you left
+  out on Monday. Not in a lighter week, and no extra leg work the day before a planned sport.
+- Add exercises and notes, keep the screen on. A workout in progress survives closing the app.
 
 **Learn and track**
 

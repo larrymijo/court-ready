@@ -49,6 +49,8 @@ The body map has six greys, from no sets to the muscle trained most: `#232323`, 
 | Gym day, sport day | Filled dot, ring; a dot in a ring for both |
 | Planned: not done, still to come | Short line; dark dot or ring |
 | Warm-up set | Outlined "W" badge |
+| Suggested exercise | Two lines under its name: why, then a fainter one with your history |
+| Added, not done yet | Grey part of the bar next to the white one |
 | Superset partner | Outlined exercise badge ("5a"); a straight set's badge is filled |
 | Record | Small outlined tag; on a chart a filled mark among rings |
 | Below plan, above plan | Small outlined tag; the plan's number is a notch on the bar |
