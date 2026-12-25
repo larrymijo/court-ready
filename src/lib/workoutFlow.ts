@@ -2,9 +2,23 @@
 import type { SetGoal } from '@/lib/progression';
 import type { WorkoutExercise, WorkoutSet } from '@/lib/types';
 
+/** From the guide's pain rules: 3 is a dull ache to be careful with, 4 or more means stop. */
+export const PAIN_CAREFUL = 3;
+export const PAIN_STOP = 4;
+
+/** Stopped for today because it hurt. The sets it has left are not asked for any more. */
+export function isStopped(we: Partial<Pick<WorkoutExercise, 'pain'>>): boolean {
+  return (we.pain ?? 0) >= PAIN_STOP;
+}
+
 /** The set to log now: the first one that isn't done. */
 export function currentSet(we: Pick<WorkoutExercise, 'sets'> | undefined): WorkoutSet | undefined {
   return we?.sets.find((s) => !s.done);
+}
+
+/** Whether there is still something to do on it today. */
+export function hasSetsLeft(we: Pick<WorkoutExercise, 'sets'> & Partial<Pick<WorkoutExercise, 'pain'>>): boolean {
+  return currentSet(we) !== undefined && !isStopped(we);
 }
 
 /** Indexes of the exercises in the same superset, in a row around `index`. Just `index` for a straight exercise. */
@@ -21,14 +35,14 @@ export function supersetOf(exercises: readonly Pick<WorkoutExercise, 'group'>[],
 /**
  * The exercise to show after a set was logged on `index`. Warm-up sets stay on their exercise until
  * they are done. A superset goes round its partners. Then the next exercise with sets left, then an
- * earlier one that was skipped. Null when every set is done.
+ * earlier one that was skipped. One that was stopped for pain is passed over. Null when every set is done.
  */
 export function nextExercise(
-  exercises: readonly Pick<WorkoutExercise, 'group' | 'sets'>[],
+  exercises: readonly (Pick<WorkoutExercise, 'group' | 'sets'> & Partial<Pick<WorkoutExercise, 'pain'>>)[],
   index: number,
 ): number | null {
-  const open = (i: number) => currentSet(exercises[i]) !== undefined;
-  if (exercises[index] && currentSet(exercises[index])?.type === 'warmup') return index;
+  const open = (i: number) => hasSetsLeft(exercises[i]);
+  if (exercises[index] && open(index) && currentSet(exercises[index])?.type === 'warmup') return index;
 
   const partners = supersetOf(exercises, index);
   const at = partners.indexOf(index);

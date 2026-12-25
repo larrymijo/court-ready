@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { getExercise } from '@/data/exercises';
 import type { WorkoutExercise, WorkoutSet } from '@/lib/types';
 import { warmupSets } from '@/lib/warmup';
-import { nextExercise, plannedSets, resumeAt, supersetOf } from '@/lib/workoutFlow';
+import { hasSetsLeft, isStopped, nextExercise, plannedSets, resumeAt, supersetOf } from '@/lib/workoutFlow';
 
 /** "x" done, "o" open, "w" open warm-up, "W" done warm-up. */
 function ex(marks: string, group?: string, exerciseId = 'incline'): WorkoutExercise {
@@ -38,6 +38,31 @@ describe('nextExercise', () => {
     expect(nextExercise([ex('oo'), ex('xx')], 1)).toBe(0);
     expect(nextExercise([ex('xx'), ex('xx')], 1)).toBeNull();
     expect(nextExercise([], 0)).toBeNull();
+  });
+});
+
+describe('an exercise stopped for pain', () => {
+  const hurt = (marks: string, pain: number, group?: string): WorkoutExercise => ({ ...ex(marks, group), pain });
+
+  it('is stopped from pain 4 on', () => {
+    expect([null, 0, 3, 4, 10].map((pain) => isStopped({ pain }))).toEqual([false, false, false, true, true]);
+    expect(hasSetsLeft(hurt('xo', 3))).toBe(true);
+    expect(hasSetsLeft(hurt('xo', 4))).toBe(false);
+  });
+
+  it('is passed over, also in a superset and when others come round again', () => {
+    expect(nextExercise([hurt('xo', 5), ex('oo')], 0)).toBe(1);
+    expect(nextExercise([hurt('xo', 5), ex('xx'), ex('oo')], 1)).toBe(2);
+    expect(nextExercise([hurt('xo', 5), ex('xx')], 1)).toBeNull();
+    expect(nextExercise([ex('xoo', 'a'), hurt('xoo', 6, 'a'), ex('oo')], 0)).toBe(0);
+    // Its warm-up sets don't hold you either.
+    expect(nextExercise([hurt('Wwoo', 4), ex('oo')], 0)).toBe(1);
+  });
+
+  it('is not where a workout reopens', () => {
+    const list = [hurt('xo', 5), ex('oo')];
+    list[0].sets[0].doneAt = 5;
+    expect(resumeAt(list)).toBe(1);
   });
 });
 
