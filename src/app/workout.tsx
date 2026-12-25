@@ -7,10 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GymCooldown } from '@/components/sport/GymCooldown';
 import { SessionBar } from '@/components/sport/SessionBar';
 import { Button, IconButton, ProgressBar, Txt } from '@/components/ui';
+import { EndPage } from '@/components/workout/EndPage';
 import { ExercisePage } from '@/components/workout/ExercisePage';
 import { RestBar, RestFullScreen, type UpNext } from '@/components/workout/RestTimer';
 import { StartPage } from '@/components/workout/StartPage';
 import { useExercisePlan } from '@/components/workout/useExercisePlan';
+import { currentWeekGaps } from '@/components/workout/useSuggestions';
 import { checklist } from '@/data/checklists';
 import { formatElapsed, formatSet, plural, setLabels } from '@/lib/format';
 import { confirm, successFeedback, tapFeedback } from '@/lib/platform';
@@ -19,13 +21,17 @@ import { goalNote } from '@/lib/progression';
 import { restClock } from '@/lib/rest';
 import { armSound } from '@/lib/sound';
 import { useNow } from '@/lib/useNow';
+import type { WeekGaps } from '@/lib/weekGaps';
 import { currentSet, hasSetsLeft, isStopped, nextExercise, resumeAt, supersetOf } from '@/lib/workoutFlow';
 import { cooldownOf, planWorkoutOf, warmupKindOf } from '@/lib/workoutPlan';
 import { useExerciseLookup } from '@/store/useExerciseLookup';
 import { useStore } from '@/store/useStore';
 import { C, S, T } from '@/theme';
 
-/** The page on screen: the start page (null) or an exercise, by its id in the workout. */
+/** The page after the last set, when there is something to add for the week. */
+const END = 'end';
+
+/** The page on screen: the start page (null), an exercise by its id in the workout, or the end page. */
 type Page = string | null;
 
 function openingPage(): Page {
@@ -53,6 +59,10 @@ export default function WorkoutScreen() {
   const [restView, setRestView] = useState<{ startedAt?: number; full: boolean } | null>(null);
   // After Finish, a workout with a cool-down shows it before the workout is saved.
   const [cooling, setCooling] = useState(false);
+  // What the end page offers, as it was when the last set was logged.
+  const [gaps, setGaps] = useState<WeekGaps | null>(null);
+  // Every exercise is offered once: what was passed over stays passed over.
+  const offered = useRef(new Set<string>());
   const keepAwake = settings.keepAwake && !!active;
 
   useEffect(() => {
@@ -173,7 +183,14 @@ export default function WorkoutScreen() {
     if (settings.restTimer && current.type === 'normal' && seconds > 0 && next !== null) {
       startRest(seconds, plan.ex.name, { exerciseId: we.exerciseId, workoutExerciseId: we.id, setId: current.id });
     }
-    if (next !== null && next !== index) goTo(after[next].id);
+    if (next === null) {
+      const found = currentWeekGaps();
+      if (found.additions.some((a) => !offered.current.has(a.ex.id))) {
+        for (const a of found.additions) offered.current.add(a.ex.id);
+        setGaps(found);
+        goTo(END);
+      }
+    } else if (next !== index) goTo(after[next].id);
   };
 
   // Next in the list for a straight exercise; a superset goes on after its last partner.
@@ -182,6 +199,7 @@ export default function WorkoutScreen() {
   const upcoming = index >= 0 ? nextExercise(exercises, index) : null;
   const firstOpen = exercises.find(hasSetsLeft);
   const stopped = !!we && isStopped(we);
+  const atEnd = page === END && gaps !== null;
   const nameOf = (e: { exerciseId: string }) => lookup.get(e.exerciseId).name;
 
   const log = current && plan && planned
@@ -193,7 +211,7 @@ export default function WorkoutScreen() {
   const finish = { title: 'Finish workout', onPress: onFinish };
   const main = !we
     ? firstOpen
-      ? { title: `${doneSets > 0 ? 'Continue' : 'Start'}: ${nameOf(firstOpen)}`, onPress: () => goTo(firstOpen.id) }
+      ? { title: `${atEnd ? 'Next' : doneSets > 0 ? 'Continue' : 'Start'}: ${nameOf(firstOpen)}`, onPress: () => goTo(firstOpen.id) }
       : sets.length > 0 ? finish : { title: 'Add exercise', onPress: () => router.push('/exercises?pick=1') }
     : log && !stopped
       ? { ...log, onPress: onLog }
@@ -275,6 +293,8 @@ export default function WorkoutScreen() {
             onLog={() => pressOnce(onLog)}
             onStop={() => scroll.current?.scrollTo({ y: 0, animated: true })}
           />
+        ) : atEnd ? (
+          <EndPage workout={active} gaps={gaps} />
         ) : (
           <StartPage
             workout={active}
