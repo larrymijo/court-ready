@@ -5,6 +5,7 @@ import { ItemBadge } from '@/components/ItemBadge';
 import { Button, Card, Check, EmptyState, ListRow, Row, SectionTitle, Tag, Txt } from '@/components/ui';
 import { WarmupCard } from '@/components/workout/WarmupCard';
 import type { Workout } from '@/lib/types';
+import { isStopped } from '@/lib/workoutFlow';
 import { workoutPhaseText } from '@/lib/workoutPlan';
 import { useExerciseLookup } from '@/store/useExerciseLookup';
 import { useStore } from '@/store/useStore';
@@ -77,7 +78,7 @@ export function StartPage({
                   key={e.id}
                   leading={<ItemBadge label={e.itemKey ?? String(i + 1)} superset={!!e.group} />}
                   title={lookup.get(e.exerciseId).name}
-                  subtitle={`${done} of ${e.sets.length} sets`}
+                  subtitle={`${done} of ${e.sets.length} sets${isStopped(e) ? ` · stopped, pain ${e.pain}` : ''}`}
                   trailing={e.sets.length > 0 && done === e.sets.length ? <Check done /> : undefined}
                   onPress={() => onOpen(e.id)}
                   divider={i < workout.exercises.length - 1}

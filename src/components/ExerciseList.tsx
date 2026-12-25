@@ -11,11 +11,13 @@ import { exerciseCategory, filterExercises, recentExercises } from '@/lib/browse
 import { EQUIPMENT, exerciseLabel, MUSCLE_GROUPS } from '@/lib/exerciseCatalog';
 import { getMovementPair } from '@/lib/exerciseMedia';
 import { planExerciseIds } from '@/lib/planView';
+import type { Suggestion } from '@/lib/suggest';
 import type { Equipment, ExerciseDef, MuscleGroup } from '@/lib/types';
 import { useStore } from '@/store/useStore';
 import { C, R, S, SIZE, T } from '@/theme';
 
 type ExerciseSection = { key: string; data: ExerciseDef[] };
+const RECOMMENDED = 'Recommended';
 
 interface Props {
   header?: ReactNode;
@@ -23,14 +25,15 @@ interface Props {
   tabBottomPad?: number;
   bottomPad?: number;
   pick?: boolean;
-  swapFor?: ExerciseDef;
+  /** Stands first, each with why it is recommended. */
+  recommended?: readonly Suggestion[];
   excludedIds?: ReadonlySet<string>;
   selectedIds?: readonly string[];
   onChoose: (exercise: ExerciseDef) => void;
 }
 
 /** The Library and both pickers share the same searchable, windowed list. */
-export function ExerciseList({ header, tabBottomPad, bottomPad = S.xl, pick, swapFor, excludedIds, selectedIds, onChoose }: Props) {
+export function ExerciseList({ header, tabBottomPad, bottomPad = S.xl, pick, recommended, excludedIds, selectedIds, onChoose }: Props) {
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [muscle, setMuscle] = useState<MuscleGroup | null>(null);
@@ -43,8 +46,8 @@ export function ExerciseList({ header, tabBottomPad, bottomPad = S.xl, pick, swa
   const workouts = useStore((s) => s.workouts);
 
   const catalog = useMemo(() => [...EXERCISES, ...custom.filter((ex) => !ex.archived)]
-    .filter((ex) => !(pick && (ex.kind === 'drill' || ex.kind === 'stretch')) && ex.id !== swapFor?.id && !excludedIds?.has(ex.id))
-    .sort((a, b) => a.name.localeCompare(b.name)), [custom, excludedIds, pick, swapFor?.id]);
+    .filter((ex) => !(pick && (ex.kind === 'drill' || ex.kind === 'stretch')) && !excludedIds?.has(ex.id))
+    .sort((a, b) => a.name.localeCompare(b.name)), [custom, excludedIds, pick]);
   const byId = useMemo(() => new Map(catalog.map((ex) => [ex.id, ex])), [catalog]);
   const inPlans = useMemo(() => {
     // The active plan's exercises come first, in their prescribed order.
@@ -59,14 +62,14 @@ export function ExerciseList({ header, tabBottomPad, bottomPad = S.xl, pick, swa
       return data.length ? [{ key: 'Results', data }] : [];
     }
     const groups = [
-      { key: 'Suggested swaps', data: (swapFor?.swaps ?? []).flatMap((id) => byId.get(id) ?? []) },
+      { key: RECOMMENDED, data: (recommended ?? []).flatMap((s) => byId.get(s.ex.id) ?? []) },
       { key: 'In your plans', data: expandPlans ? inPlans : inPlans.slice(0, 3) },
       { key: 'Recent', data: recent },
       { key: 'Your exercises', data: custom.flatMap((ex) => byId.get(ex.id) ?? []) },
       { key: 'All exercises', data: catalog },
     ];
     return groups.filter((group) => group.data.length > 0);
-  }, [byId, catalog, custom, equipment, expandPlans, inPlans, muscle, query, recent, swapFor]);
+  }, [byId, catalog, custom, equipment, expandPlans, inPlans, muscle, query, recent, recommended]);
 
   const equipmentOptions = [null, ...EQUIPMENT].map((value) => ({
     label: value ? exerciseLabel(value) : 'All equipment',
@@ -134,15 +137,19 @@ export function ExerciseList({ header, tabBottomPad, bottomPad = S.xl, pick, swa
           const selected = selectedIds?.includes(item.id);
           const pair = !pick && getMovementPair(item.id);
           const icon = item.kind === 'drill' ? 'walk-outline' : item.kind === 'stretch' ? 'body-outline' : 'barbell-outline';
-          const subtitle = `${exerciseCategory(item)} · ${exerciseLabel(item.equipment)}`;
+          const why = section.key === RECOMMENDED ? recommended?.find((s) => s.ex.id === item.id) : undefined;
+          const subtitle = why?.reason ?? `${exerciseCategory(item)} · ${exerciseLabel(item.equipment)}`;
           return (
             <View style={[styles.row, index === 0 && styles.first, last && styles.last]}>
               <ListRow
                 leadingAction={pair ? <MovementPreview exercise={item} pair={pair} /> : undefined}
                 leading={pair ? undefined : <RowBadge icon={icon} />} title={item.name} subtitle={subtitle}
+                subtitleLines={why ? 2 : 1} caption={why?.note}
                 onPress={() => onChoose(item)} chevron={!selectedIds}
                 endIcon={selectedIds ? selected ? 'checkmark-circle' : 'ellipse-outline' : undefined}
-                accessibilityLabel={selectedIds ? `${item.name}, ${subtitle}, ${selected ? 'selected' : 'not selected'}` : undefined}
+                accessibilityLabel={selectedIds
+                  ? [item.name, subtitle, why?.note, selected ? 'selected' : 'not selected'].filter(Boolean).join(', ')
+                  : undefined}
                 divider={!last}
               />
             </View>

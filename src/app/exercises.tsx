@@ -1,15 +1,21 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { ExerciseList } from '@/components/ExerciseList';
 import { BOTTOM_BAR_SPACE, BottomBar, Button, Screen, Txt } from '@/components/ui';
+import { currentWeekGaps, useSuggestContext } from '@/components/workout/useSuggestions';
 import { getExercise } from '@/lib/exerciseCatalog';
 import { plural } from '@/lib/format';
 import { findWorkout } from '@/lib/plans';
+import { swapList } from '@/lib/suggest';
 import type { ExerciseDef } from '@/lib/types';
+import { additionSuggestion } from '@/lib/weekGaps';
 import { useStore } from '@/store/useStore';
 import { C } from '@/theme';
+
+/** How many swaps the picker recommends. */
+const MAX_RECOMMENDED = 6;
 
 export default function ExercisesScreen() {
   const { pick, swap, planId, workoutId, draft, day } = useLocalSearchParams<{
@@ -27,11 +33,18 @@ export default function ExercisesScreen() {
   const [selected, setSelected] = useState<string[]>([]);
   const committed = useRef(false);
   const targetPlanWorkout = plan && workoutId ? findWorkout(plan, workoutId) : undefined;
-  const excludedIds = useMemo(() => targetPlanWorkout
-    ? new Set(targetPlanWorkout.items.map((i) => i.exerciseId)) : undefined, [targetPlanWorkout]);
   const swapping = swap && !draft ? active?.exercises.find((e) => e.id === swap) : undefined;
   const swappingDef = swapping && getExercise(swapping.exerciseId, custom);
+  const excludedIds = targetPlanWorkout
+    ? new Set(targetPlanWorkout.items.map((i) => i.exerciseId))
+    : swappingDef ? new Set([swappingDef.id]) : undefined;
   const pickingForPlan = !!(draft || planId || workoutId);
+  const context = useSuggestContext(active);
+  // For a workout: what the week is missing, as it stands when the list opens. A plan gets no advice here.
+  const [additions] = useState(() => (pick && !pickingForPlan ? currentWeekGaps().additions : []));
+  const recommended = swappingDef
+    ? swapList(swappingDef, context, swapping.pain ?? context.last.get(swappingDef.id)?.pain ?? null).slice(0, MAX_RECOMMENDED)
+    : additions.map(additionSuggestion);
   const multi = !!pick || pickingForPlan;
   const title = swappingDef ? `Swap ${swappingDef.name}` : multi ? 'Add exercises' : 'Exercises';
 
@@ -61,7 +74,7 @@ export default function ExercisesScreen() {
     if (draft && workoutId) {
       if (useStore.getState().planDraft?.id === draft) addDraftExercises(workoutId, selected);
     } else if (planId && workoutId) addPlanExercises(planId, workoutId, selected);
-    else addExercises(selected);
+    else addExercises(selected, Object.fromEntries(additions.map((a) => [a.ex.id, { target: a.target, restSec: a.restSec }])));
     returnToWorkout();
   }
 
@@ -77,7 +90,7 @@ export default function ExercisesScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Stack.Screen options={{ title }} />
-      <ExerciseList pick={multi || !!swap} swapFor={swappingDef} excludedIds={excludedIds}
+      <ExerciseList pick={multi || !!swap} recommended={recommended} excludedIds={excludedIds}
         selectedIds={multi ? selected : undefined} onChoose={choose} bottomPad={multi ? BOTTOM_BAR_SPACE : undefined} />
       {multi ? (
         <BottomBar>

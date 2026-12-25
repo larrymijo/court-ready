@@ -6,18 +6,23 @@ import { View, type ScrollViewProps } from 'react-native';
 import { MovementLoop } from '@/components/MovementLoop';
 import { LiftProgress } from '@/components/progress/LiftProgress';
 import { PeriodButton } from '@/components/progress/PeriodButton';
-import { Bullet, Button, Card, Chip, Row, Screen, Segmented, Tag, Txt } from '@/components/ui';
+import { Bullet, Button, Card, Chip, ListRow, Row, Screen, Segmented, Tag, Txt } from '@/components/ui';
+import { useSuggestContext } from '@/components/workout/useSuggestions';
 import { exerciseLabel, findExercise, getExercise } from '@/lib/exerciseCatalog';
 import { getMovementPair } from '@/lib/exerciseMedia';
 import { formatKg } from '@/lib/format';
 import { exerciseUsage } from '@/lib/planView';
 import { confirm } from '@/lib/platform';
 import { repsText } from '@/lib/program';
+import { swapsFor } from '@/lib/suggest';
 import type { ExerciseDef } from '@/lib/types';
 import { useStore } from '@/store/useStore';
 import { C, S } from '@/theme';
 
 type Tab = 'how' | 'progress';
+
+/** How many swaps the page lists. */
+const MAX_SWAPS = 4;
 
 function exerciseCategory(exercise: ExerciseDef, custom: boolean, inPlan: boolean): string {
   if (custom) return exercise.archived ? 'Removed from Library' : 'Your exercise';
@@ -62,6 +67,8 @@ export default function ExerciseScreen() {
   const onePage = !!custom || missing;
   const showHowTo = readOnly || onePage || tab === 'how';
   const showProgress = !readOnly && (onePage || tab === 'progress');
+  const context = useSuggestContext(null);
+  const swaps = readOnly || missing || ex.archived ? [] : swapsFor(ex, context).slice(0, MAX_SWAPS);
   const remove = async () => {
     const ok = await confirm(
       `Remove ${ex.name}?`,
@@ -154,16 +161,23 @@ export default function ExerciseScreen() {
                 </View>
               </Card>
             ))}
-            {ex.swaps.length ? (
-              <Card>
+            {swaps.length ? (
+              <Card style={{ gap: S.xs, paddingBottom: 6 }}>
                 <Txt v="label">Swaps</Txt>
-                <Row gap={S.sm} style={{ flexWrap: 'wrap' }}>
-                  {ex.swaps
-                    .map((s) => getExercise(s, customExercises))
-                    .map((s) => (
-                      <Chip key={s.id} label={s.name} style={{ flexShrink: 1 }} onPress={() => router.push(`/exercise/${s.id}`)} />
-                    ))}
-                </Row>
+                <View>
+                  {swaps.map((s, i) => (
+                    <ListRow
+                      key={s.ex.id}
+                      title={s.ex.name}
+                      subtitle={s.reason}
+                      subtitleLines={2}
+                      caption={s.note}
+                      chevron
+                      divider={i < swaps.length - 1}
+                      onPress={() => router.push(`/exercise/${s.ex.id}`)}
+                    />
+                  ))}
+                </View>
               </Card>
             ) : null}
             {readOnly || onePage ? null : (

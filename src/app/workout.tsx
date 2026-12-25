@@ -19,7 +19,7 @@ import { goalNote } from '@/lib/progression';
 import { restClock } from '@/lib/rest';
 import { armSound } from '@/lib/sound';
 import { useNow } from '@/lib/useNow';
-import { currentSet, nextExercise, resumeAt, supersetOf } from '@/lib/workoutFlow';
+import { currentSet, hasSetsLeft, isStopped, nextExercise, resumeAt, supersetOf } from '@/lib/workoutFlow';
 import { cooldownOf, planWorkoutOf, warmupKindOf } from '@/lib/workoutPlan';
 import { useExerciseLookup } from '@/store/useExerciseLookup';
 import { useStore } from '@/store/useStore';
@@ -105,7 +105,8 @@ export default function WorkoutScreen() {
       }
       return;
     }
-    const open = sets.length - doneSets;
+    // Sets of an exercise that was stopped for pain are left open on purpose.
+    const open = exercises.filter((e) => !isStopped(e)).flatMap((e) => e.sets).filter((s) => !s.done).length;
     if (open > 0) {
       const ok = await confirm(
         'Finish workout?',
@@ -179,24 +180,24 @@ export default function WorkoutScreen() {
   const group = index >= 0 ? supersetOf(exercises, index) : [];
   const following = index >= 0 ? exercises[index + 1] : undefined;
   const upcoming = index >= 0 ? nextExercise(exercises, index) : null;
-  const allDone = sets.length > 0 && doneSets === sets.length;
-  const firstOpen = exercises.find((e) => currentSet(e));
+  const firstOpen = exercises.find(hasSetsLeft);
+  const stopped = !!we && isStopped(we);
+  const nameOf = (e: { exerciseId: string }) => lookup.get(e.exerciseId).name;
 
+  const log = current && plan && planned
+    ? {
+        title: missing ?? `Log ${current.type === 'warmup' ? 'warm-up' : `set ${labels[at]}`} · ${formatSet(plan.ex, planned.weight, planned.reps)}`,
+        disabled: !!missing,
+      }
+    : null;
+  const finish = { title: 'Finish workout', onPress: onFinish };
   const main = !we
-    ? allDone
-      ? { title: 'Finish workout', onPress: onFinish }
-      : firstOpen
-        ? { title: `${doneSets > 0 ? 'Continue' : 'Start'}: ${lookup.get(firstOpen.exerciseId).name}`, onPress: () => goTo(firstOpen.id) }
-        : { title: 'Add exercise', onPress: () => router.push('/exercises?pick=1') }
-    : current && plan && planned
-      ? {
-          title: missing ?? `Log ${current.type === 'warmup' ? 'warm-up' : `set ${labels[at]}`} · ${formatSet(plan.ex, planned.weight, planned.reps)}`,
-          onPress: onLog,
-          disabled: !!missing,
-        }
-      : upcoming !== null
-        ? { title: `Next: ${lookup.get(exercises[upcoming].exerciseId).name}`, onPress: () => goTo(exercises[upcoming].id) }
-        : { title: 'Finish workout', onPress: onFinish };
+    ? firstOpen
+      ? { title: `${doneSets > 0 ? 'Continue' : 'Start'}: ${nameOf(firstOpen)}`, onPress: () => goTo(firstOpen.id) }
+      : sets.length > 0 ? finish : { title: 'Add exercise', onPress: () => router.push('/exercises?pick=1') }
+    : log && !stopped
+      ? { ...log, onPress: onLog }
+      : upcoming !== null ? { title: `Next: ${nameOf(exercises[upcoming])}`, onPress: () => goTo(exercises[upcoming].id) } : finish;
 
   // The rest timer: what was just logged, and what comes after it.
   const resting = restClock(rest, now) !== null;
@@ -268,8 +269,11 @@ export default function WorkoutScreen() {
             plan={plan}
             groupNote={we.group && gym ? gym.groups[we.group] : null}
             next={following && current
-              ? { name: lookup.get(following.exerciseId).name + (group.includes(index + 1) ? ' (superset)' : ''), onPress: () => goTo(following.id) }
+              ? { name: nameOf(following) + (group.includes(index + 1) ? ' (superset)' : ''), onPress: () => goTo(following.id) }
               : null}
+            log={log}
+            onLog={() => pressOnce(onLog)}
+            onStop={() => scroll.current?.scrollTo({ y: 0, animated: true })}
           />
         ) : (
           <StartPage
