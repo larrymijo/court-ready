@@ -25,7 +25,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 
 /** The settings versions 7 and 8 add. Everything else must come through as it was. */
-const NEW_SETTINGS = { restSound: true, restFullScreen: true, restByExercise: {}, mealPresets: [] };
+const NEW_SETTINGS = { restSound: true, restFullScreen: false, restByExercise: {}, mealPresets: [] };
 
 type File = { settings: { programStart: string }; workouts: unknown[]; body: unknown[]; exportedAt: string };
 

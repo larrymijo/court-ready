@@ -112,7 +112,10 @@ describe('backups', () => {
   it('hold the days and the meals, and import back the same', () => {
     expect(state().importData(JSON.stringify(exportV8))).toEqual({ ok: true, workouts: exportV8.workouts.length });
     const file = state().exportData();
-    expect({ ...JSON.parse(file), exportedAt: exportV8.exportedAt }).toEqual(exportV8);
+    // Version 9 only takes the rest timer off the whole screen.
+    expect({ ...JSON.parse(file), exportedAt: exportV8.exportedAt }).toEqual({
+      ...exportV8, version: DATA_VERSION, settings: { ...exportV8.settings, restFullScreen: false },
+    });
     state().resetAll();
     expect(state().dayLogs).toEqual([]);
     expect(state().importData(file).ok).toBe(true);

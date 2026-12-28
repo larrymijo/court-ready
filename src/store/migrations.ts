@@ -13,7 +13,7 @@
  */
 import { examplePlans } from '@/data/plan-templates';
 
-export const DATA_VERSION = 8;
+export const DATA_VERSION = 9;
 
 /** Data as it comes out of storage or a backup file: nothing about its shape is trusted. */
 export type SavedData = Record<string, unknown>;
@@ -89,6 +89,11 @@ const STEPS: Record<number, (data: SavedData) => SavedData> = {
     ...(data.dayLogs === undefined ? { dayLogs: Array.isArray(data.body) ? data.body : [] } : {}),
     ...(isObject(data.settings) ? { settings: { mealPresets: [], ...data.settings } } : {}),
   }),
+
+  // Version 9: a workout is one page, and the rest timer runs in it. The full screen, which every rest
+  // opened so far, is off until the owner turns it on again. Gym workouts can carry loggedLater, and an
+  // exercise in progress skipWarmup; older ones simply don't.
+  8: (data) => isObject(data.settings) ? { ...data, settings: { ...data.settings, restFullScreen: false } } : data,
 };
 
 /** True when the data was saved by a newer version of the app than this one. */

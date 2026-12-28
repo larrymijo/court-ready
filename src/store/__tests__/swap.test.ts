@@ -104,7 +104,7 @@ describe('swapping an exercise before its first set', () => {
 
   it('drops warm-up sets that were worked out for the other exercise', () => {
     const { id, sets } = exercises()[0];
-    state().insertWarmups(id, [{ weight: 10, reps: 10 }, { weight: 14, reps: 5 }]);
+    state().logWarmup(id, { weight: 10, reps: 10 });
     state().swapExercise(id, 'alt_floorpress');
     expect(exercises()[0].sets.map((s) => [s.id, s.type])).toEqual(sets.map((s) => [s.id, 'normal']));
   });

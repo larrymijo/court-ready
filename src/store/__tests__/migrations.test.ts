@@ -18,6 +18,7 @@ import exportV5 from './fixtures/export-v5.json';
 import exportV6 from './fixtures/export-v6.json';
 import exportV7 from './fixtures/export-v7.json';
 import exportV8 from './fixtures/export-v8.json';
+import exportV9 from './fixtures/export-v9.json';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -25,7 +26,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 
 /** The settings versions 7 and 8 add. Everything else must come through as it was. */
-const NEW_SETTINGS = { restSound: true, restFullScreen: true, restByExercise: {}, mealPresets: [] };
+const NEW_SETTINGS = { restSound: true, restFullScreen: false, restByExercise: {}, mealPresets: [] };
 
 /** What version 1 of the app kept in the phone's storage. */
 const v1State = {
@@ -136,6 +137,26 @@ describe('migrate', () => {
   });
 });
 
+describe('the step to version 9', () => {
+  it('only takes the rest timer off the whole screen', () => {
+    for (const old of [exportV8, { ...exportV8, active: activeWorkout, rest: null, warmupChecked: [] }]) {
+      const out = migrate(old, 8);
+      expect(out).toEqual({ ...old, settings: { ...exportV8.settings, restFullScreen: false } });
+      for (const key of ['workouts', 'plans', 'dayLogs'] as const) expect(out[key]).toBe(exportV8[key]);
+      expect(migrate(out, 8)).toEqual(out);
+    }
+  });
+
+  it('leaves version 9 data as it is, a choice for the whole screen included', () => {
+    const chosen = { ...exportV9, settings: { ...exportV9.settings, restFullScreen: true } };
+    expect(migrate(chosen, 9)).toEqual(chosen);
+  });
+
+  it('leaves settings that it cannot read alone', () => {
+    for (const settings of [undefined, null, 'x', [1]]) expect(migrate({ settings }, 8)).toEqual({ settings });
+  });
+});
+
 describe('the step to version 8', () => {
   it.each([
     ['1', exportV1, 1],
@@ -161,12 +182,12 @@ describe('the step to version 8', () => {
 
   it('changes nothing else in version 7 data', () => {
     const out = migrate(exportV7, 7);
-    expect(out).toEqual({ ...exportV7, dayLogs: exportV7.body, settings: { ...exportV7.settings, mealPresets: [] } });
+    expect(out).toEqual({ ...exportV7, dayLogs: exportV7.body, settings: { ...exportV7.settings, mealPresets: [], restFullScreen: false } });
     for (const key of ['workouts', 'plans', 'planState', 'customExercises'] as const) expect(out[key]).toBe(exportV7[key]);
   });
 
   it('keeps day logs and meals that are already there', () => {
-    expect(migrate(exportV8, 7)).toEqual(exportV8);
+    expect(migrate(exportV8, 7)).toEqual({ ...exportV8, settings: { ...exportV8.settings, restFullScreen: false } });
     expect(migrate(exportV8, 1)).toMatchObject({ dayLogs: exportV8.dayLogs, settings: { mealPresets: exportV8.settings.mealPresets } });
   });
 
@@ -188,9 +209,9 @@ describe('the step to version 7', () => {
   });
 
   it('keeps rest settings that are already there', () => {
-    const { restSound, restFullScreen, restByExercise } = exportV7.settings;
-    expect(migrate(exportV7, 6).settings).toMatchObject({ restSound, restFullScreen, restByExercise });
-    expect(migrate(exportV8, 6)).toEqual(exportV8);
+    const { restSound, restByExercise } = exportV7.settings;
+    expect(migrate(exportV7, 6).settings).toMatchObject({ restSound, restByExercise });
+    expect(migrate(exportV8, 6)).toEqual({ ...exportV8, settings: { ...exportV8.settings, restFullScreen: false } });
   });
 
   it('leaves settings it cannot read alone', () => {

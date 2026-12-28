@@ -10,7 +10,7 @@ import { defaultRest, findExercise, isLoggableExercise, makeCustomExercise, read
 import { uid } from '@/lib/id';
 import { addExercisesToWorkout, copyPlan, newPlan, newPlanId, removeExerciseFromPlan, validatePlan } from '@/lib/planEdit';
 import { findWorkout } from '@/lib/plans';
-import { exerciseTargets, lastPerformance, recentSessions } from '@/lib/progression';
+import { exerciseTargets, lastPerformance, recentSessions, type SetGoal } from '@/lib/progression';
 import { closeRest, readRestByExercise, rememberRest, type RestState } from '@/lib/rest';
 import { buildSportRecord, insertNewestFirst, minutesBetween, type SportPlanLink } from '@/lib/sportSession';
 import { detectPRs, redetectPRs } from '@/lib/stats';
@@ -29,6 +29,8 @@ import type {
   WorkoutExercise,
   WorkoutSet,
 } from '@/lib/types';
+import { WARMUP_REST_SEC, type WarmupSet } from '@/lib/warmup';
+import { moveExercises } from '@/lib/workoutFlow';
 import { DATA_VERSION, isNewerData, migrate } from '@/store/migrations';
 import {
   activatePlanData,
@@ -39,6 +41,7 @@ import {
   missingExamples,
   normalizePlanData,
   syncProgramStart,
+  workoutPosition,
   type PlanData,
 } from '@/store/planData';
 import { readWorkouts, repairWorkout } from '@/store/repair';
@@ -117,6 +120,15 @@ interface State {
    */
   finishWorkout: (opts?: { warmupDone?: boolean; cooldownDone?: boolean; finishedAt?: number }) => string | null;
   renameWorkout: (name: string) => void;
+  /**
+   * Opens a workout that was done before, to enter it afterwards. It takes the place of a workout in
+   * progress and has no clock. Without a workout of a plan it is an empty one. False when that isn't there.
+   */
+  startPast: (opts: { startedAt: number; minutes: number; planId?: string; workoutId?: string }) => boolean;
+  /** Changes when the past workout was done. Its plan's week goes along, and its sets as long as none is ticked. */
+  setPastTime: (startedAt: number, minutes: number) => void;
+  /** Ticks every set of an exercise as `planned` says, or unticks them. */
+  tickExercise: (workoutExerciseId: string, done: boolean, planned?: readonly SetGoal[]) => void;
 
   addExercise: (exerciseId: string) => void;
   /** Adds exercises at the end of the workout in progress. One with a goal gets its sets and target, as from a plan. */
@@ -126,6 +138,8 @@ interface State {
   createCustomExercise: (input: CustomExerciseInput) => { ok: true; id: string } | { ok: false; error: string };
   removeCustomExercise: (id: string) => boolean;
   removeExercise: (workoutExerciseId: string) => void;
+  /** Moves an exercise past the one before or after it. A superset moves as a whole. */
+  moveExercise: (workoutExerciseId: string, by: -1 | 1) => void;
   /**
    * Puts another exercise in its place. Sets already logged stay with the exercise they were done on,
    * with its pain and note; the sets that are left move to the new one, right after it.
@@ -135,7 +149,10 @@ interface State {
   setNote: (workoutExerciseId: string, note: string) => void;
 
   addSet: (workoutExerciseId: string) => void;
-  insertWarmups: (workoutExerciseId: string, sets: { weight: number; reps: number }[]) => void;
+  /** Logs one of the suggested warm-up sets, before the working sets, and closes the rest before it. Returns the set's id. */
+  logWarmup: (workoutExerciseId: string, set: WarmupSet) => string;
+  /** Leaves out the warm-up sets of an exercise that are still to do. */
+  skipWarmup: (workoutExerciseId: string) => void;
   removeSet: (workoutExerciseId: string, setId: string) => void;
   updateSet: (workoutExerciseId: string, setId: string, patch: Partial<WorkoutSet>) => void;
   /** Changes a set's weight, and that of the sets after it that are not done yet (same set type). */
@@ -143,8 +160,9 @@ interface State {
   toggleSetType: (workoutExerciseId: string, setId: string) => void;
   /**
    * Ticks a set, filling empty fields with the given defaults, and closes the rest before it.
-   * Returns the rest seconds to start: the exercise's remembered rest, or the plan's. A set that was
-   * logged before and reopened keeps its time and leaves a running rest alone: 0.
+   * Returns the rest seconds to start: the exercise's remembered rest, or the plan's, and a minute after a
+   * warm-up set. A set that was logged before and reopened keeps its time and leaves a running rest alone:
+   * 0. So does a set of a past workout.
    */
   completeSet: (
     workoutExerciseId: string,
@@ -155,6 +173,8 @@ interface State {
   toggleWarmup: (index: number) => void;
   /** Ticks or unticks a step of the gym workout's cool-down. */
   toggleCooldownStep: (index: number) => void;
+  /** Sets which steps of the gym workout's warm-up or cool-down are ticked. */
+  tickChecklist: (list: 'warmup' | 'cooldown', indexes: number[]) => void;
 
   /**
    * Opens a sport session at its warm-up, in place of any sport session in progress (the gym
@@ -183,7 +203,7 @@ interface State {
   /** Saves a session entered afterwards, in date order. Its id, or null (nothing changes) when it can't be saved. */
   logPastSport: (entry: PastSportEntry) => string | null;
 
-  startRest: (seconds: number, label: string, set?: { exerciseId: string; workoutExerciseId: string; setId: string }) => void;
+  startRest: (seconds: number, label: string, set?: { exerciseId?: string; workoutExerciseId: string; setId: string }) => void;
   /** Longer or shorter rest, also after it is over. The new length is remembered for the exercise. */
   adjustRest: (deltaSec: number) => void;
   /** Ends the rest and saves how long it was with the set it followed. */
@@ -191,6 +211,10 @@ interface State {
 
   /** Removes a finished gym workout or sport session from history. */
   deleteWorkout: (id: string) => void;
+  /** Adds a set to an exercise of a finished workout. */
+  addSetTo: (workoutId: string, workoutExerciseId: string, set: SetCorrection) => void;
+  /** Adds an exercise with its first set to a finished workout. */
+  addExerciseTo: (workoutId: string, exerciseId: string, set: SetCorrection) => void;
   /**
    * Corrects a set of a finished workout, or deletes it (null). An exercise without sets goes too; the
    * last set of a workout stays, because a workout needs one. Records are worked out again, here and in
@@ -320,7 +344,7 @@ function defaultSettings(programStart: string = mondayOfISO(todayISO())): Settin
     restTimer: true,
     vibrate: true,
     restSound: true,
-    restFullScreen: true,
+    restFullScreen: false,
     restByExercise: {},
     mealPresets: [],
     keepAwake: true,
@@ -386,6 +410,11 @@ function goalExercise(ex: ExerciseDef, { target, restSec }: ExerciseGoal, active
     progression: plans.find((p) => p.id === active.planId)?.progression,
   });
   return { ...freeExercise(ex, workouts), restSec, target, sets: Array.from({ length: target.sets }, () => newSet(weight)) };
+}
+
+/** What a workout is compared with: everything finished, or for a past workout what came before it. */
+export function historyOf(active: Pick<Workout, 'loggedLater' | 'startedAt'> | null, workouts: Workout[]): Workout[] {
+  return active?.loggedLater ? workouts.filter((w) => w.startedAt < active.startedAt) : workouts;
 }
 
 function mapExercise(
@@ -481,17 +510,26 @@ export const useStore = create<State>()(
         const { active, workouts, customExercises } = get();
         if (!active) return null;
         const exercises = active.exercises
-          .map((e) => ({ ...e, sets: e.sets.filter((s) => s.done && (s.reps ?? 0) > 0) }))
+          .map(({ skipWarmup: _skipped, ...e }) => ({ ...e, sets: e.sets.filter((s) => s.done && (s.reps ?? 0) > 0) }))
           .filter((e) => e.sets.length > 0);
         if (exercises.length === 0) return null;
-        const finished: Workout = { ...active, exercises, finishedAt: Math.max(active.startedAt, opts?.finishedAt ?? Date.now()) };
+        // A past workout ended when its owner says, not now.
+        const end = active.loggedLater ? active.finishedAt : opts?.finishedAt;
+        const finished: Workout = { ...active, exercises, finishedAt: Math.max(active.startedAt, end ?? Date.now()) };
         if (typeof opts?.warmupDone === 'boolean') finished.warmupDone = opts.warmupDone;
         if (typeof opts?.cooldownDone === 'boolean') finished.cooldownDone = opts.cooldownDone;
         finished.prs = detectPRs(finished, workouts, (id) => findExercise(id, customExercises));
         // A prepend whenever the workout started after everything saved; a sport session saved or
         // logged while it was in progress can have started later, and history stays in order.
+        let history = insertNewestFirst(workouts, finished);
+        // What was a record after a past workout may not be one any more.
+        if (finished.loggedLater) {
+          for (const id of new Set(exercises.map((e) => e.exerciseId))) {
+            history = redetectPRs(history, id, finished.startedAt, (x) => findExercise(x, customExercises));
+          }
+        }
         set({
-          workouts: insertNewestFirst(workouts, finished),
+          workouts: history,
           active: null,
           rest: null,
           warmupChecked: [],
@@ -504,6 +542,50 @@ export const useStore = create<State>()(
         const { active } = get();
         if (active) set({ active: { ...active, name } });
       },
+
+      startPast: ({ startedAt, minutes, planId, workoutId }) => {
+        const { plans, activePlanId, planState, workouts, customExercises } = get();
+        const today = isoFromTimestamp(startedAt);
+        const plan = plans.find((p) => p.id === (planId ?? activePlanId)) ?? courtReadyPlan(plans);
+        const planned = workoutId === undefined
+          ? { id: uid(), name: 'Workout', startedAt, ...emptyWorkoutPosition(plan, planState[plan.id], today), exercises: [] }
+          : buildPlanWorkout(plan, planState[plan.id], workoutId, {
+              customExercises,
+              history: historyOf({ loggedLater: true, startedAt }, workouts),
+              today,
+              now: startedAt,
+              isActive: plan.id === activePlanId,
+            });
+        if (!planned) return false;
+        set({
+          active: { ...planned, loggedLater: true, finishedAt: startedAt + minutes * 60_000 },
+          warmupChecked: [],
+          cooldownChecked: [],
+          rest: null,
+        });
+        return true;
+      },
+
+      setPastTime: (startedAt, minutes) => {
+        const { active, plans, planState, activePlanId } = get();
+        if (!active?.loggedLater) return;
+        const started = active.exercises.some((e) => e.sets.some((s) => s.done));
+        const { planId, sessionId } = active;
+        if (!started && planId && sessionId && get().startPast({ startedAt, minutes, planId, workoutId: sessionId })) return;
+        const plan = plans.find((p) => p.id === (planId ?? activePlanId));
+        const at = plan ? workoutPosition(plan, planState[plan.id], isoFromTimestamp(startedAt), plan.id === activePlanId) : {};
+        set({ active: { ...active, ...(active.week !== undefined ? at : {}), startedAt, finishedAt: startedAt + minutes * 60_000 } });
+      },
+
+      tickExercise: (workoutExerciseId, done, planned = []) =>
+        set({
+          active: mapExercise(get().active, workoutExerciseId, (e) => ({
+            ...e,
+            sets: e.sets.map((s, i) =>
+              done ? { ...s, weight: s.weight ?? planned[i]?.weight ?? null, reps: s.reps ?? planned[i]?.reps ?? null, done: true } : { ...s, done: false },
+            ),
+          })),
+        }),
 
       createCustomExercise: (input) => {
         const { customExercises } = get();
@@ -530,9 +612,10 @@ export const useStore = create<State>()(
       addExercises: (exerciseIds, goals) => {
         const { active, workouts, customExercises, plans } = get();
         if (!active) return 0;
+        const history = historyOf(active, workouts);
         const additions = [...new Set(exerciseIds)].map((id) => findExercise(id, customExercises))
           .filter(isLoggableExercise)
-          .map((ex) => (goals?.[ex.id] ? goalExercise(ex, goals[ex.id], active, plans, workouts) : freeExercise(ex, workouts)));
+          .map((ex) => (goals?.[ex.id] ? goalExercise(ex, goals[ex.id], active, plans, history) : freeExercise(ex, history)));
         if (additions.length) set({ active: { ...active, exercises: [...active.exercises, ...additions] } });
         return additions.length;
       },
@@ -568,8 +651,15 @@ export const useStore = create<State>()(
         set({ active: { ...active, exercises: active.exercises.filter((e) => e.id !== workoutExerciseId) } });
       },
 
+      moveExercise: (workoutExerciseId, by) => {
+        const { active } = get();
+        const at = active?.exercises.findIndex((e) => e.id === workoutExerciseId) ?? -1;
+        if (active && at >= 0) set({ active: { ...active, exercises: [...moveExercises(active.exercises, at, by)] } });
+      },
+
       swapExercise: (workoutExerciseId, exerciseId) => {
-        const { active, rest, plans, workouts, customExercises } = get();
+        const { active, rest, plans, customExercises } = get();
+        const workouts = historyOf(active, get().workouts);
         const ex = findExercise(exerciseId, customExercises);
         const from = active?.exercises.find((e) => e.id === workoutExerciseId);
         if (!active || !from || !isLoggableExercise(ex)) return;
@@ -581,12 +671,13 @@ export const useStore = create<State>()(
               progression: plans.find((p) => p.id === active.planId)?.progression,
             }).weight
           : ex.tracking === 'weight_reps' ? (last?.sets[0]?.weight ?? null) : null;
-        // Warm-up sets not done yet were worked out for the other exercise.
+        // Warm-up sets were worked out for the other exercise. They never count, so done ones don't stay either
+        // when nothing else was logged on it.
         const open = from.sets.filter((s) => !s.done && s.type === 'normal').map((s) => ({ ...s, weight, reps: null, rir: null }));
         const sets = open.length ? open : [newSet(weight)];
         const done = from.sets.filter((s) => s.done);
-        if (done.length === 0) {
-          set({ active: mapExercise(active, from.id, (e) => ({ ...e, exerciseId, pain: null, sets })) });
+        if (!done.some((s) => s.type === 'normal')) {
+          set({ active: mapExercise(active, from.id, ({ skipWarmup: _skipped, ...e }) => ({ ...e, exerciseId, pain: null, sets })) });
           return;
         }
         // What was logged stays with the exercise it was done on, as an entry of its own. The rest of
@@ -618,17 +709,6 @@ export const useStore = create<State>()(
             const prev = e.sets[e.sets.length - 1];
             return { ...e, sets: [...e.sets, newSet(prev?.weight ?? null)] };
           }),
-        }),
-
-      insertWarmups: (workoutExerciseId, sets) =>
-        set({
-          active: mapExercise(get().active, workoutExerciseId, (e) => ({
-            ...e,
-            sets: [
-              ...sets.map((s) => ({ ...newSet(s.weight), type: 'warmup' as const, reps: s.reps })),
-              ...e.sets.filter((s) => s.type !== 'warmup' || s.done),
-            ],
-          })),
         }),
 
       removeSet: (workoutExerciseId, setId) =>
@@ -667,7 +747,8 @@ export const useStore = create<State>()(
       completeSet: (workoutExerciseId, setId, fill) => {
         const { active, rest, settings } = get();
         const ex = active?.exercises.find((e) => e.id === workoutExerciseId);
-        const again = ex?.sets.find((s) => s.id === setId)?.doneAt !== undefined;
+        const which = ex?.sets.find((s) => s.id === setId);
+        const again = which?.doneAt !== undefined;
         const now = Date.now();
         set({
           active: mapSet(again ? active : closeRest(active, rest, now), workoutExerciseId, setId, (s) => ({
@@ -675,16 +756,40 @@ export const useStore = create<State>()(
             weight: s.weight ?? fill.weight,
             reps: s.reps ?? fill.reps,
             done: true,
-            doneAt: s.doneAt ?? now,
+            // Nobody knows when a set of a past workout was done.
+            ...(active?.loggedLater ? {} : { doneAt: s.doneAt ?? now }),
           })),
           ...(again ? {} : { rest: null }),
         });
-        if (again || !ex) return 0;
-        return settings.restByExercise[ex.exerciseId] ?? ex.restSec;
+        if (again || !ex || active?.loggedLater) return 0;
+        return which?.type === 'warmup' ? WARMUP_REST_SEC : (settings.restByExercise[ex.exerciseId] ?? ex.restSec);
       },
 
       uncompleteSet: (workoutExerciseId, setId) =>
         set({ active: mapSet(get().active, workoutExerciseId, setId, (s) => ({ ...s, done: false })) }),
+
+      logWarmup: (workoutExerciseId, { weight, reps }) => {
+        const { active, rest } = get();
+        const now = Date.now();
+        const done: WorkoutSet = { ...newSet(weight), type: 'warmup', reps, done: true, ...(active?.loggedLater ? {} : { doneAt: now }) };
+        set({
+          active: mapExercise(closeRest(active, rest, now), workoutExerciseId, (e) => {
+            const at = e.sets.findIndex((s) => s.type === 'normal');
+            return { ...e, sets: at < 0 ? [...e.sets, done] : [...e.sets.slice(0, at), done, ...e.sets.slice(at)] };
+          }),
+          rest: null,
+        });
+        return done.id;
+      },
+
+      skipWarmup: (workoutExerciseId) =>
+        set({
+          active: mapExercise(get().active, workoutExerciseId, (e) => ({
+            ...e,
+            skipWarmup: true,
+            sets: e.sets.filter((s) => s.type === 'normal' || s.done),
+          })),
+        }),
 
       toggleWarmup: (index) => {
         const cur = get().warmupChecked;
@@ -692,6 +797,8 @@ export const useStore = create<State>()(
       },
 
       toggleCooldownStep: (index) => set({ cooldownChecked: toggleIndex(get().cooldownChecked, index) }),
+
+      tickChecklist: (list, indexes) => set(list === 'warmup' ? { warmupChecked: indexes } : { cooldownChecked: indexes }),
 
       startSport: (opts) => {
         const start = resolveSportStart(get().plans, opts);
@@ -836,6 +943,28 @@ export const useStore = create<State>()(
       clearRest: () => set({ active: closeRest(get().active, get().rest, Date.now()), rest: null }),
 
       deleteWorkout: (id) => set({ workouts: get().workouts.filter((w) => w.id !== id) }),
+
+      addSetTo: (workoutId, workoutExerciseId, set_) => {
+        const { workouts, customExercises } = get();
+        const workout = workouts.find((w) => w.id === workoutId);
+        const to = workout?.exercises.find((e) => e.id === workoutExerciseId);
+        if (!workout || !to || !((set_.reps ?? 0) > 0)) return;
+        const exercises = workout.exercises.map((e) => (e === to ? { ...e, sets: [...e.sets, { ...newSet(null), ...set_, done: true }] } : e));
+        const changed = workouts.map((w) => (w === workout ? { ...w, exercises } : w));
+        set({ workouts: redetectPRs(changed, to.exerciseId, workout.startedAt, (id) => findExercise(id, customExercises)) });
+      },
+
+      addExerciseTo: (workoutId, exerciseId, set_) => {
+        const { workouts, customExercises } = get();
+        const workout = workouts.find((w) => w.id === workoutId);
+        const ex = findExercise(exerciseId, customExercises);
+        if (!workout || !isLoggableExercise(ex) || !((set_.reps ?? 0) > 0)) return;
+        const added: WorkoutExercise = {
+          id: uid(), exerciseId, restSec: defaultRest(ex), sets: [{ ...newSet(null), ...set_, done: true }], pain: null, note: '',
+        };
+        const changed = workouts.map((w) => (w === workout ? { ...w, exercises: [...w.exercises, added] } : w));
+        set({ workouts: redetectPRs(changed, exerciseId, workout.startedAt, (id) => findExercise(id, customExercises)) });
+      },
 
       correctSet: (workoutId, workoutExerciseId, setId, patch) => {
         const { workouts, customExercises } = get();
