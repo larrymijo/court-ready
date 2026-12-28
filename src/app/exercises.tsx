@@ -91,7 +91,8 @@ export default function ExercisesScreen() {
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Stack.Screen options={{ title }} />
       <ExerciseList pick={multi || !!swap} recommended={recommended} excludedIds={excludedIds}
-        selectedIds={multi ? selected : undefined} onChoose={choose} bottomPad={multi ? BOTTOM_BAR_SPACE : undefined} />
+        selectedIds={multi ? selected : undefined} onChoose={choose} bottomPad={multi ? BOTTOM_BAR_SPACE : undefined}
+        onCreate={(name) => router.push({ pathname: '/exercise/new', params: { name, from: 'list' } })} />
       {multi ? (
         <BottomBar>
           <Button title={draft ? 'Add selected' : selected.length ? `Add ${plural(selected.length, 'exercise')}` : 'Add exercises'}

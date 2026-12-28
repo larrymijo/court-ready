@@ -1,9 +1,10 @@
 import { beforeEach, expect, it, jest } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { filterExercises, recentExercises } from '@/lib/browseExercises';
+import { browse, recentExercises } from '@/lib/browseExercises';
 import { findExercise, getExercise, type CustomExerciseInput } from '@/lib/exerciseCatalog';
 import { setSuperset } from '@/lib/planEdit';
+import { buildSearchIndex } from '@/lib/searchExercises';
 import { exerciseBests, muscleSets } from '@/lib/stats';
 import { useStore } from '@/store/useStore';
 import exportV4 from './fixtures/export-v4.json';
@@ -33,8 +34,9 @@ it('validates names and weight steps and searches by helper muscle and equipment
   expect(state().createCustomExercise({ ...sample, name: ' PRACTICE BAND ROW ' }).ok).toBe(false);
   expect(state().createCustomExercise({ ...sample, name: getExercise('incline').name }).ok).toBe(false);
   expect(state().createCustomExercise({ ...sample, name: 'Weighted row', tracking: 'weight_reps', increment: 0 }).ok).toBe(false);
-  expect(filterExercises(state().customExercises, 'band row', 'biceps', 'band').map((ex) => ex.id)).toEqual([id]);
-  expect(filterExercises(state().customExercises, '', 'quads', 'band')).toEqual([]);
+  const index = buildSearchIndex(state().customExercises);
+  expect(browse(index, 'band row', { muscle: 'biceps', equipment: 'band' }).exercises.map((ex) => ex.id)).toEqual([id]);
+  expect(browse(index, '', { muscle: 'quads', equipment: 'band' }).exercises).toEqual([]);
   expect(getExercise('missing-id', state().customExercises).name).toBe('Removed exercise');
   expect(findExercise('toString', state().customExercises)).toBeUndefined();
 });

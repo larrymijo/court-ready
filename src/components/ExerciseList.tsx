@@ -7,10 +7,11 @@ import { MovementPreview } from '@/components/MovementLoop';
 import { MovementCredits } from '@/components/library/MovementCredits';
 import { Button, Chip, ListRow, RowBadge, SectionTitle, Sheet, Txt } from '@/components/ui';
 import { EXERCISES } from '@/data/exercises';
-import { exerciseCategory, filterExercises, recentExercises } from '@/lib/browseExercises';
+import { browse, exerciseCategory, ownBoost, recentExercises } from '@/lib/browseExercises';
 import { EQUIPMENT, exerciseLabel, MUSCLE_GROUPS } from '@/lib/exerciseCatalog';
 import { getMovementPair } from '@/lib/exerciseMedia';
 import { planExerciseIds } from '@/lib/planView';
+import { buildSearchIndex } from '@/lib/searchExercises';
 import type { Suggestion } from '@/lib/suggest';
 import type { Equipment, ExerciseDef, MuscleGroup } from '@/lib/types';
 import { useStore } from '@/store/useStore';
@@ -30,10 +31,12 @@ interface Props {
   excludedIds?: ReadonlySet<string>;
   selectedIds?: readonly string[];
   onChoose: (exercise: ExerciseDef) => void;
+  /** Offers to create an exercise that the search doesn't find, with what was typed as its name. */
+  onCreate?: (name: string) => void;
 }
 
 /** The Library and both pickers share the same searchable, windowed list. */
-export function ExerciseList({ header, tabBottomPad, bottomPad = S.xl, pick, recommended, excludedIds, selectedIds, onChoose }: Props) {
+export function ExerciseList({ header, tabBottomPad, bottomPad = S.xl, pick, recommended, excludedIds, selectedIds, onChoose, onCreate }: Props) {
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [muscle, setMuscle] = useState<MuscleGroup | null>(null);
@@ -56,10 +59,17 @@ export function ExerciseList({ header, tabBottomPad, bottomPad = S.xl, pick, rec
     return [...ids].flatMap((id) => byId.get(id) ?? []);
   }, [activePlanId, byId, plans]);
   const recent = useMemo(() => recentExercises(workouts, byId), [workouts, byId]);
+  const index = useMemo(() => buildSearchIndex(catalog), [catalog]);
+  const boost = useMemo(() => ownBoost({
+    activePlan: planExerciseIds(plans.find((p) => p.id === activePlanId)),
+    plans: inPlans,
+    recent,
+    done: new Set(workouts.flatMap((w) => w.exercises.map((e) => e.exerciseId))),
+  }), [activePlanId, inPlans, plans, recent, workouts]);
   const sections = useMemo((): ExerciseSection[] => {
     if (query.trim() || muscle || equipment) {
-      const data = filterExercises(catalog, query, muscle, equipment);
-      return data.length ? [{ key: 'Results', data }] : [];
+      const { exercises, closest } = browse(index, query, { muscle, equipment }, boost);
+      return exercises.length ? [{ key: closest ? 'Closest matches' : 'Results', data: exercises }] : [];
     }
     const groups = [
       { key: RECOMMENDED, data: (recommended ?? []).flatMap((s) => byId.get(s.ex.id) ?? []) },
@@ -69,7 +79,9 @@ export function ExerciseList({ header, tabBottomPad, bottomPad = S.xl, pick, rec
       { key: 'All exercises', data: catalog },
     ];
     return groups.filter((group) => group.data.length > 0);
-  }, [byId, catalog, custom, equipment, expandPlans, inPlans, muscle, query, recent, recommended]);
+  }, [boost, byId, catalog, custom, equipment, expandPlans, index, inPlans, muscle, query, recent, recommended]);
+  const wanted = query.trim();
+  const found = sections[0]?.key === 'Results';
 
   const equipmentOptions = [null, ...EQUIPMENT].map((value) => ({
     label: value ? exerciseLabel(value) : 'All equipment',
@@ -155,7 +167,10 @@ export function ExerciseList({ header, tabBottomPad, bottomPad = S.xl, pick, rec
             </View>
           );
         }}
-        ListEmptyComponent={<Txt v="small" style={styles.empty}>No matching exercises. Try another muscle, equipment type or search.</Txt>}
+        ListEmptyComponent={<Txt v="small" style={styles.empty}>Nothing found{muscle || equipment ? ' with these filters' : ''}.</Txt>}
+        ListFooterComponent={onCreate && wanted && !found ? (
+          <Button variant="secondary" icon="add" title={`Create “${wanted}”`} onPress={() => onCreate(wanted)} />
+        ) : undefined}
       />
       <Sheet visible={showEquipment} title="Equipment" onClose={() => setShowEquipment(false)} actions={equipmentOptions} />
     </>

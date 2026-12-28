@@ -156,3 +156,25 @@ test.describe('the history', () => {
     expect((await saved(page)).state.workouts.find((x) => x.id === w.id)!.exercises[0].sets[0].weight).toBe(22);
   });
 });
+
+test.describe('the search', () => {
+  test('shows the best match first and can create what it doesn’t know', async ({ page }) => {
+    await install(page, data);
+    await page.goto('plan');
+    await button(page, 'Start an empty workout').click();
+    await button(page, 'Add exercise').first().click();
+    const search = page.getByRole('textbox', { name: 'Search exercises' });
+    const first = page.getByRole('button', { name: /not selected$/ }).first();
+    // Of the Romanian deadlifts, the one with dumbbells is in the plan.
+    for (const [typed, name] of [['biceps curl', 'Dumbbell curl'], ['squats', 'Barbell back squat'], ['rdl', 'Dumbbell Romanian deadlift'], ['shouder press', 'Dumbbell shoulder press']]) {
+      await search.fill(typed);
+      await expect(first).toHaveAccessibleName(new RegExp(`^${name}`));
+    }
+    await search.fill('sissy squat hold');
+    await expect(page.getByText('Closest matches')).toBeVisible();
+    await button(page, 'Create “sissy squat hold”').click();
+    await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Sissy squat hold');
+    await button(page, 'Save exercise').click();
+    await expect(first).toHaveAccessibleName(/^Sissy squat hold/);
+  });
+});

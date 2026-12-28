@@ -1,4 +1,5 @@
 import { exerciseLabel } from '@/lib/exerciseCatalog';
+import { searchExercises, type SearchIndex, type SearchResult } from '@/lib/searchExercises';
 import { isWorkingSet } from '@/lib/stats';
 import type { Equipment, ExerciseDef, MuscleGroup, Workout } from '@/lib/types';
 
@@ -8,27 +9,39 @@ export function exerciseCategory(exercise: ExerciseDef): string {
   return exerciseLabel(exercise.primary);
 }
 
-function normalizeSearch(text: string) {
-  return text.toLowerCase().replace(/['’]/g, '').replace(/[-_]/g, ' ').trim();
+/** The exercises for a question and the filters, the best match first. */
+export function browse(
+  index: SearchIndex,
+  query: string,
+  filters: { muscle: MuscleGroup | null; equipment: Equipment | null },
+  boost?: ReadonlyMap<string, number>,
+): SearchResult {
+  const { exercises, closest } = searchExercises(index, query, boost);
+  const { muscle, equipment } = filters;
+  return {
+    closest,
+    exercises: exercises.filter(
+      (ex) => (!muscle || ex.primary === muscle || ex.secondary?.includes(muscle)) && (!equipment || ex.equipment === equipment),
+    ),
+  };
 }
 
-export function filterExercises(
-  exercises: readonly ExerciseDef[],
-  query: string,
-  muscle: MuscleGroup | null,
-  equipment: Equipment | null,
-) {
-  const words = normalizeSearch(query).split(/\s+/).filter(Boolean);
-  return exercises.filter((ex) => {
-    if (muscle && ex.primary !== muscle && !ex.secondary?.includes(muscle)) return false;
-    if (equipment && ex.equipment !== equipment) return false;
-    if (words.length === 0) return true;
-    const searchable = normalizeSearch([
-      ex.name, ex.muscles, ex.primary, ...(ex.secondary ?? []), exerciseLabel(ex.equipment),
-      exerciseCategory(ex), ex.kind, ex.swapOption ? 'swap' : '',
-    ].join(' '));
-    return words.every((word) => searchable.includes(word));
-  });
+/**
+ * What lifts an exercise a little in the search: it is in the plan in use, in another plan, or it was
+ * done before (more so lately).
+ */
+export function ownBoost(input: {
+  activePlan: ReadonlySet<string>;
+  plans: readonly ExerciseDef[];
+  recent: readonly ExerciseDef[];
+  done: ReadonlySet<string>;
+}): Map<string, number> {
+  const boost = new Map<string, number>();
+  const lift = (id: string, by: number) => boost.set(id, (boost.get(id) ?? 0) + by);
+  for (const ex of input.plans) lift(ex.id, input.activePlan.has(ex.id) ? 2 : 0.5);
+  for (const id of input.done) lift(id, 1);
+  for (const ex of input.recent) lift(ex.id, 1);
+  return boost;
 }
 
 /** History is stored newest first. An exercise appears once, after at least one logged working set. */

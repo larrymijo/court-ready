@@ -1,4 +1,4 @@
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -19,7 +19,9 @@ const loggingOptions: { value: TrackingType; label: string }[] = [
 
 export default function NewExerciseScreen() {
   const createExercise = useStore((s) => s.createCustomExercise);
-  const [name, setName] = useState('');
+  // What was typed in the search, and whether to go back to that list afterwards.
+  const { name: typed, from } = useLocalSearchParams<{ name?: string; from?: string }>();
+  const [name, setName] = useState(typed ? typed.charAt(0).toUpperCase() + typed.slice(1) : '');
   const [primary, setPrimary] = useState<MuscleGroup>('chest');
   const [helpers, setHelpers] = useState<MuscleGroup[]>([]);
   const [equipment, setEquipment] = useState<Equipment>('barbell');
@@ -45,7 +47,8 @@ export default function NewExerciseScreen() {
       return;
     }
     successFeedback();
-    router.replace(`/exercise/${result.id}`);
+    if (from === 'list' && router.canGoBack()) router.back();
+    else router.replace(`/exercise/${result.id}`);
   };
 
   const backToLibrary = () => router.canGoBack() ? router.back() : router.replace('/library');
@@ -54,7 +57,7 @@ export default function NewExerciseScreen() {
     <View style={styles.page}>
       <Stack.Screen options={{
         title: '',
-        headerLeft: () => <Button variant="ghost" size="small" title="Library" icon="chevron-back" onPress={backToLibrary} />,
+        headerLeft: () => <Button variant="ghost" size="small" title={from === 'list' ? 'Back' : 'Library'} icon="chevron-back" onPress={backToLibrary} />,
       }} />
       <Screen edgesTop={false} bottomPad={BOTTOM_BAR_SPACE + (error ? 50 : 0)}>
         <PageHeader title="New exercise" />

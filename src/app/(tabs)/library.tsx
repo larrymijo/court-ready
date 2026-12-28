@@ -63,7 +63,8 @@ export default function LibraryScreen() {
   return (
     <>
       <View style={view === 'exercises' ? { flex: 1 } : { display: 'none' }}>
-        <ExerciseList key={customCount} header={header} tabBottomPad={bottomPad} onChoose={(e) => router.push(`/exercise/${e.id}`)} />
+        <ExerciseList key={customCount} header={header} tabBottomPad={bottomPad} onChoose={(e) => router.push(`/exercise/${e.id}`)}
+          onCreate={(name) => router.push({ pathname: '/exercise/new', params: { name } })} />
       </View>
       {view !== 'exercises' ? (
         <TabScreen>

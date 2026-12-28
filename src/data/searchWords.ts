@@ -1,0 +1,141 @@
+// Words people type that aren't in an exercise's name, for the search (src/lib/searchExercises.ts).
+// Singular or plural, spaces and hyphens don't matter here: the search evens them out.
+
+/** Other names of an exercise. Its muscles and equipment are searched anyway. */
+export const OTHER_NAMES: Record<string, readonly string[]> = {
+  // Chest
+  benchpress: ['bench', 'flat bench', 'flat bench press', 'bp'],
+  incline: ['incline press', 'incline dumbbell press', 'incline dumbbell bench press'],
+  incline_barbell_bench_press: ['incline bench', 'incline press'],
+  decline_barbell_bench_press: ['decline bench', 'decline press'],
+  flatpress: ['dumbbell press', 'dumbbell chest press', 'neutral grip press'],
+  dumbbell_bench_press: ['dumbbell press', 'dumbbell chest press'],
+  smith_bench_press: ['smith press'],
+  alt_machinepress: ['chest press', 'seated chest press'],
+  alt_inclinemachine: ['incline chest press'],
+  cablefly: ['chest fly', 'cable crossover', 'cable chest fly'],
+  lowhighfly: ['low cable fly', 'upper chest fly', 'incline cable fly'],
+  dumbbell_fly: ['chest fly', 'dumbbell chest fly'],
+  incline_dumbbell_fly: ['incline fly'],
+  alt_pecdeck: ['machine fly', 'chest fly machine', 'butterfly', 'pec fly'],
+  pushup: ['press up'],
+  chest_dip: ['dip', 'dips'],
+  // Back
+  latpulldown: ['lat pull', 'wide grip pulldown'],
+  pulldown: ['lat pulldown neutral grip', 'v grip pulldown'],
+  close_grip_lat_pulldown: ['narrow grip pulldown'],
+  pullup: ['pull up', 'chin up neutral'],
+  overhand_pull_up: ['pull up', 'wide grip pull up'],
+  chin_up: ['chin up', 'pull up underhand'],
+  alt_assistedpullup: ['pull up machine', 'gravitron'],
+  cablerow: ['low row', 'cable row', 'rowing'],
+  csrow: ['incline dumbbell row', 'seal row', 'chest supported row'],
+  alt_dbrow: ['dumbbell row', 'single arm row', 'one arm row'],
+  alt_machinerow: ['seated machine row', 'plate loaded row'],
+  barbell_row: ['bent over row', 'pendlay row'],
+  t_bar_row: ['landmine row'],
+  inverted_row: ['bodyweight row', 'australian pull up'],
+  straight_arm_pulldown: ['lat pushdown', 'straight arm pushdown'],
+  conventional_deadlift: ['deadlift', 'dl'],
+  rack_pull: ['partial deadlift', 'block pull'],
+  barbell_shrug: ['shrug', 'trap'],
+  dumbbell_shrug: ['shrug', 'trap'],
+  alt_backext: ['hyperextension', 'back extension', 'lower back'],
+  // Shoulders
+  shoulderpress: ['shoulder press', 'seated dumbbell press', 'dumbbell overhead press'],
+  barbell_overhead_press: ['overhead press', 'military press', 'strict press', 'barbell shoulder press'],
+  machine_shoulder_press: ['shoulder press machine', 'overhead press machine'],
+  lateral: ['side raise', 'lateral raise', 'side lateral raise', 'side delt raise', 'lat raise'],
+  single_arm_cable_lateral_raise: ['cable side raise', 'cable lateral raise'],
+  dumbbell_front_raise: ['front raise', 'front delt raise'],
+  revpec: ['reverse fly machine', 'rear delt machine', 'rear delt fly machine'],
+  alt_reardeltfly: ['reverse fly', 'rear delt cable'],
+  dumbbell_rear_delt_fly: ['reverse fly', 'bent over fly', 'rear delt raise'],
+  facepull: ['rope face pull', 'rear delt pull'],
+  barbell_upright_row: ['upright row'],
+  c_er: ['rotator cuff', 'band rotation'],
+  // Arms
+  curl: ['biceps curl', 'dumbbell biceps curl', 'arm curl'],
+  barbell_curl: ['biceps curl barbell', 'barbell curl', 'straight bar curl'],
+  ez_bar_curl: ['curl bar', 'biceps curl bar'],
+  alt_cablecurl: ['cable biceps curl'],
+  hammer: ['hammer curl dumbbell'],
+  alt_ropecurl: ['rope hammer curl', 'cable hammer curl'],
+  preacher_curl: ['scott curl'],
+  concentration_curl: ['seated curl'],
+  incline_dumbbell_curl: ['incline curl'],
+  pushdown: ['triceps pushdown', 'tricep rope pushdown', 'triceps press down', 'cable pushdown'],
+  alt_vbarpushdown: ['triceps bar pushdown', 'straight bar pushdown'],
+  ohext: ['overhead extension', 'cable overhead extension', 'overhead triceps extension', 'triceps extension'],
+  dumbbell_overhead_triceps_extension: ['overhead extension', 'french press', 'triceps extension'],
+  ez_bar_skull_crusher: ['skull crusher', 'lying triceps extension', 'french press'],
+  triceps_kickback: ['triceps kickback', 'kickback'],
+  triceps_dip: ['dip', 'dips', 'parallel bar dip'],
+  bench_dip: ['dip', 'dips', 'chair dip'],
+  close_grip_bench_press: ['close grip bench', 'narrow bench press'],
+  wrist_curl: ['forearm curl'],
+  farmers_walk: ['farmer carry', 'loaded carry'],
+  // Legs
+  backsquat: ['squat', 'high bar squat', 'low bar squat', 'barbell squat'],
+  front_squat: ['front squat'],
+  alt_gobletsquat: ['goblet squat', 'dumbbell squat'],
+  smith_squat: ['smith squat'],
+  hack_squat: ['hack squat'],
+  legpress: ['leg press', 'hack squat'],
+  bss: ['split squat', 'rear foot elevated split squat'],
+  alt_reverselunge: ['lunge', 'dumbbell lunge', 'back lunge'],
+  walking_lunge: ['lunge', 'dumbbell lunge'],
+  step_up: ['box step up'],
+  legext: ['quad extension', 'knee extension'],
+  legcurl: ['leg curl', 'hamstring curl'],
+  alt_lyinglegcurl: ['leg curl', 'hamstring curl', 'prone leg curl'],
+  rdl: ['romanian deadlift', 'stiff leg deadlift', 'straight leg deadlift'],
+  barbellrdl: ['romanian deadlift', 'stiff leg deadlift', 'straight leg deadlift'],
+  good_morning: ['good morning'],
+  glute_ham_raise: ['nordic curl', 'ghr'],
+  hip_thrust: ['hip thrust', 'glute thrust'],
+  weighted_glute_bridge: ['glute bridge'],
+  cable_kickback: ['glute kickback', 'donkey kick'],
+  hip_abduction: ['abductor machine', 'outer thigh'],
+  hip_adduction: ['adductor machine', 'inner thigh'],
+  kettlebell_swing: ['kettlebell swing'],
+  calf: ['calf raise', 'heel raise', 'calf press'],
+  alt_lpcalf: ['calf press'],
+  // Core
+  crunch: ['kneeling cable crunch', 'ab crunch', 'abs crunch'],
+  floor_crunch: ['sit up', 'crunch'],
+  forearm_plank: ['plank', 'front plank'],
+  hanging_leg_raise: ['leg raise', 'toes to bar'],
+  hanging_knee_raise: ['knee raise', 'leg raise'],
+  ab_wheel_rollout: ['ab roller', 'rollout'],
+  bicycle_crunch: ['cycling crunch'],
+  pallof: ['anti rotation press'],
+};
+
+/**
+ * What most people mean by a short word: of two exercises that match equally well, the one that comes
+ * first here is shown first. "curl" is the dumbbell curl, "squat" the back squat.
+ */
+export const USUAL: readonly string[] = [
+  'benchpress', 'backsquat', 'conventional_deadlift', 'curl', 'latpulldown', 'shoulderpress', 'lateral', 'legpress', 'cablerow', 'pushdown',
+  'pullup', 'overhand_pull_up', 'pushup', 'legcurl', 'legext', 'calf', 'hip_thrust', 'incline', 'barbell_row', 'alt_dbrow', 'cablefly', 'hammer', 'barbell_curl',
+  'barbellrdl', 'rdl', 'facepull', 'barbell_overhead_press', 'chest_dip', 'triceps_dip', 'walking_lunge', 'dumbbell_bench_press', 'alt_machinepress',
+  'alt_pecdeck', 'ez_bar_curl', 'ohext', 'ez_bar_skull_crusher', 'front_squat', 'bss', 'chin_up', 'forearm_plank', 'floor_crunch', 'crunch',
+  'hanging_leg_raise', 'dumbbell_fly', 'alt_cablecurl', 'preacher_curl', 'weighted_glute_bridge', 'seated_calf_raise', 'barbell_shrug', 'machine_shoulder_press', 'dumbbell_rear_delt_fly',
+];
+
+/** Short forms, written out before anything is searched. */
+export const SHORT_FORMS: Record<string, string> = {
+  db: 'dumbbell', dbs: 'dumbbell', bb: 'barbell', kb: 'kettlebell', bw: 'bodyweight', ez: 'ez bar',
+  ohp: 'overhead press', rdl: 'romanian deadlift', rdls: 'romanian deadlift', sldl: 'stiff leg deadlift', bss: 'bulgarian split squat',
+  cgbp: 'close grip bench press', ghd: 'glute ham raise', sa: 'single arm',
+};
+
+/** Everyday words for muscles, searched next to the word itself ("pec deck" is still a pec deck). */
+export const MUSCLE_WORDS: Record<string, readonly string[]> = {
+  ab: ['core'], abs: ['core'], stomach: ['core'], belly: ['core'], oblique: ['core'], sixpack: ['core'],
+  pec: ['chest'], lat: ['back'], trap: ['back'], delt: ['shoulder'],
+  bi: ['bicep'], tri: ['tricep'], arm: ['bicep', 'tricep', 'forearm'],
+  leg: ['quad', 'hamstring', 'glute', 'calf'], thigh: ['quad', 'hamstring'], ham: ['hamstring'], hammy: ['hamstring'],
+  butt: ['glute'], bum: ['glute'], booty: ['glute'], groin: ['adductor'], shin: ['calf'],
+};
