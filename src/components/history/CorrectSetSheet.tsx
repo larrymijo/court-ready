@@ -9,7 +9,7 @@ import { S } from '@/theme';
 
 const RIR = [0, 1, 2, 3];
 
-/** Corrects one set of a finished workout: its weight, reps and reps in reserve, or takes it out. */
+/** Corrects one set of a finished workout: its weight, reps and reps in reserve, or takes it out. Also enters a new one. */
 export function CorrectSetSheet({
   ex,
   set,
@@ -19,11 +19,12 @@ export function CorrectSetSheet({
   onClose,
 }: {
   ex: ExerciseDef;
-  set: WorkoutSet;
+  set: Pick<WorkoutSet, 'type' | 'weight' | 'reps' | 'rir'>;
   /** "Low-incline dumbbell press, set 2". */
   title: string;
   onSave: (correction: SetCorrection) => void;
-  onDelete: () => void;
+  /** Missing for a new set. */
+  onDelete?: () => void;
   onClose: () => void;
 }) {
   const [weight, setWeight] = useState(set.weight);
@@ -82,7 +83,7 @@ export function CorrectSetSheet({
           </Row>
         ) : null}
         <Button title="Save" disabled={!reps} onPress={() => onSave({ weight, reps, rir })} />
-        <Button variant="danger" title="Delete this set" onPress={onDelete} style={{ alignSelf: 'center' }} />
+        {onDelete ? <Button variant="danger" title="Delete this set" onPress={onDelete} style={{ alignSelf: 'center' }} /> : null}
       </View>
     </Sheet>
   );

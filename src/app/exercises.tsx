@@ -18,7 +18,9 @@ import { C } from '@/theme';
 const MAX_RECOMMENDED = 6;
 
 export default function ExercisesScreen() {
-  const { pick, swap, planId, workoutId, draft, day } = useLocalSearchParams<{
+  const { pick, swap, to, planId, workoutId, draft, day } = useLocalSearchParams<{
+    /** A finished workout to add an exercise to. */
+    to?: string;
     pick?: string; swap?: string; planId?: string; workoutId?: string; draft?: string; day?: string;
   }>();
   const active = useStore((s) => s.active);
@@ -46,7 +48,7 @@ export default function ExercisesScreen() {
     ? swapList(swappingDef, context, swapping.pain ?? context.last.get(swappingDef.id)?.pain ?? null).slice(0, MAX_RECOMMENDED)
     : additions.map(additionSuggestion);
   const multi = !!pick || pickingForPlan;
-  const title = swappingDef ? `Swap ${swappingDef.name}` : multi ? 'Add exercises' : 'Exercises';
+  const title = swappingDef ? `Swap ${swappingDef.name}` : to ? 'Add an exercise' : multi ? 'Add exercises' : 'Exercises';
 
   function returnToWorkout() {
     if (draft && workoutId) router.dismissTo({ pathname: '/plans/editor/gym', params: { workoutId, day: day ?? '' } });
@@ -56,7 +58,12 @@ export default function ExercisesScreen() {
   }
 
   function choose(ex: ExerciseDef) {
-    if (swapping) {
+    if (to) {
+      if (committed.current) return;
+      committed.current = true;
+      // The workout asks for the first set of it.
+      router.dismissTo({ pathname: '/history/[id]', params: { id: to, add: ex.id } });
+    } else if (swapping) {
       if (committed.current) return;
       committed.current = true;
       swapExercise(swapping.id, ex.id);
@@ -90,7 +97,7 @@ export default function ExercisesScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Stack.Screen options={{ title }} />
-      <ExerciseList pick={multi || !!swap} recommended={recommended} excludedIds={excludedIds}
+      <ExerciseList pick={multi || !!swap || !!to} recommended={recommended} excludedIds={excludedIds}
         selectedIds={multi ? selected : undefined} onChoose={choose} bottomPad={multi ? BOTTOM_BAR_SPACE : undefined}
         onCreate={(name) => router.push({ pathname: '/exercise/new', params: { name, from: 'list' } })} />
       {multi ? (

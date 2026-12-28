@@ -1,9 +1,10 @@
 import { View } from 'react-native';
 
-import { EmptyState, Row, Screen, SectionTitle, Txt } from '@/components/ui';
+import { Button, EmptyState, Row, Screen, SectionTitle, Txt } from '@/components/ui';
 import { WorkoutCard } from '@/components/WorkoutCard';
 import { formatMonth, plural } from '@/lib/format';
 import { recordKind } from '@/lib/plans';
+import { startPastFlow } from '@/lib/startWorkout';
 import type { Workout } from '@/lib/types';
 import { useStore } from '@/store/useStore';
 import { C, S } from '@/theme';
@@ -33,6 +34,7 @@ export default function HistoryScreen() {
       ) : (
         <Txt v="small">{plural(workouts.length, 'session')} logged</Txt>
       )}
+      <Button variant="secondary" icon="add" title="Add a past workout" onPress={() => void startPastFlow()} />
       {groups.map((g) => (
         <View key={g.month} style={{ gap: S.md }}>
           <SectionTitle title={g.month} right={<Txt v="caption">{plural(g.items.length, 'session')}</Txt>} />

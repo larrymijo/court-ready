@@ -5,19 +5,21 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@/components/Icon';
 import { CorrectSetSheet } from '@/components/history/CorrectSetSheet';
 import { SportSessionView } from '@/components/history/SportSessionView';
-import { ItemBadge } from '@/components/ItemBadge';
-import { BOTTOM_BAR_SPACE, BottomBar, Button, Card, Divider, Row, Screen, SectionTitle, StatTile, Tag, Txt } from '@/components/ui';
+import { BOTTOM_BAR_SPACE, BottomBar, Button, Row, Screen, Tag, Txt } from '@/components/ui';
+import { ExerciseRow, NumberBadge } from '@/components/workout/ExerciseRows';
 import { painTone } from '@/components/workout/PainPicker';
-import { useExerciseLookup } from '@/store/useExerciseLookup';
-import { formatClock, formatDateLong, formatDuration, formatKg, formatSet, formatTime, formatVolume, plural, setLabels } from '@/lib/format';
+import { SetRow } from '@/components/workout/SetRows';
+import { formatDate, formatDateLong, formatDuration, formatKg, formatTime, formatVolume, plural, setLabels } from '@/lib/format';
 import { nextTime } from '@/lib/nextTime';
 import { recordKind } from '@/lib/plans';
 import { confirm } from '@/lib/platform';
 import { workoutDurationMs, workoutSetCount, workoutVolume } from '@/lib/stats';
-import type { PR } from '@/lib/types';
+import type { PR, Workout, WorkoutExercise } from '@/lib/types';
+import { exerciseNumbers } from '@/lib/workoutFlow';
 import { workoutPhaseText } from '@/lib/workoutPlan';
+import { useExerciseLookup } from '@/store/useExerciseLookup';
 import { useStore } from '@/store/useStore';
-import { C, S, T } from '@/theme';
+import { C, R, S, T } from '@/theme';
 
 const PR_LABEL: Record<PR['kind'], string> = {
   weight: 'Heaviest weight',
@@ -26,25 +28,18 @@ const PR_LABEL: Record<PR['kind'], string> = {
   reps: 'Most reps',
 };
 
-function prValue(pr: PR): string {
-  if (pr.kind === 'reps') return plural(pr.reps, 'rep');
-  if (pr.kind === 'e1rm') return `${formatKg(Math.round(pr.value * 10) / 10)} kg (${formatKg(pr.weight)} × ${pr.reps})`;
-  if (pr.kind === 'volume') return `${formatKg(pr.weight)} kg × ${pr.reps}`;
-  return `${formatKg(pr.weight)} kg × ${pr.reps}`;
+function prText(pr: PR): string {
+  if (pr.kind === 'reps') return `${PR_LABEL.reps}: ${plural(pr.reps, 'rep')}`;
+  const set = `${formatKg(pr.weight)} kg × ${pr.reps}`;
+  return `${PR_LABEL[pr.kind]}: ${pr.kind === 'e1rm' ? `${formatKg(Math.round(pr.value * 10) / 10)} kg (${set})` : set}`;
 }
 
+/** A set that is being changed, or one to add: to an exercise of the workout, or as the first of another one. */
+type Editing = { exercise: string; set: string } | { exercise: string; set?: undefined };
+
 export default function WorkoutDetailScreen() {
-  const { id, new: isNew } = useLocalSearchParams<{ id: string; new?: string }>();
+  const { id, new: isNew, add } = useLocalSearchParams<{ id: string; new?: string; add?: string }>();
   const workout = useStore((s) => s.workouts.find((w) => w.id === id));
-  const deleteWorkout = useStore((s) => s.deleteWorkout);
-  const plans = useStore((s) => s.plans);
-  const planState = useStore((s) => s.planState);
-  const activePlanId = useStore((s) => s.activePlanId);
-  const workouts = useStore((s) => s.workouts);
-  const correctSet = useStore((s) => s.correctSet);
-  const lookup = useExerciseLookup();
-  const [editing, setEditing] = useState(false);
-  const [chosen, setChosen] = useState<{ exercise: string; set: string } | null>(null);
   if (!workout) {
     return (
       <Screen edgesTop={false}>
@@ -52,8 +47,23 @@ export default function WorkoutDetailScreen() {
       </Screen>
     );
   }
-
   if (recordKind(workout) === 'sport') return <SportSessionView workout={workout} />;
+  return <GymWorkoutView workout={workout} isNew={!!isNew} add={add} />;
+}
+
+/** A finished gym workout, in the same list it was done in. An exercise opens to correct it. */
+function GymWorkoutView({ workout, isNew, add }: { workout: Workout; isNew: boolean; add?: string }) {
+  const deleteWorkout = useStore((s) => s.deleteWorkout);
+  const plans = useStore((s) => s.plans);
+  const planState = useStore((s) => s.planState);
+  const activePlanId = useStore((s) => s.activePlanId);
+  const workouts = useStore((s) => s.workouts);
+  const correctSet = useStore((s) => s.correctSet);
+  const addSetTo = useStore((s) => s.addSetTo);
+  const addExerciseTo = useStore((s) => s.addExerciseTo);
+  const lookup = useExerciseLookup();
+  const [open, setOpen] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
 
   // Right after finishing: what each lift aims for next time, from the sets just logged.
   const next = isNew
@@ -66,8 +76,10 @@ export default function WorkoutDetailScreen() {
         find: lookup.find,
       })
     : null;
-
-  const phaseTag = workoutPhaseText(plans, workout).tag;
+  const numbers = exerciseNumbers(workout.exercises);
+  const records = workout.prs ?? [];
+  const { tag } = workoutPhaseText(plans, workout);
+  const about = [workout.planName, tag, workout.gameMode ? 'Game mode' : '', workout.loggedLater ? 'Added later' : ''].filter(Boolean).join(' · ');
 
   const onDelete = async () => {
     if (await confirm('Delete this workout?', 'It leaves your history, records and charts.', 'Delete workout', true, 'Keep it')) {
@@ -76,164 +88,104 @@ export default function WorkoutDetailScreen() {
     }
   };
 
-  const chosenExercise = workout.exercises.find((e) => e.id === chosen?.exercise);
-  const chosenSet = chosenExercise?.sets.find((s) => s.id === chosen?.set);
-  const onDeleteSet = async () => {
-    if (!chosen) return;
-    setChosen(null);
-    // A workout needs a set: taking out the last one is deleting the workout.
-    if (workout.exercises.length === 1 && workout.exercises[0].sets.length === 1) return onDelete();
-    correctSet(workout.id, chosen.exercise, chosen.set, null);
+  const chosen = workout.exercises.find((e) => e.id === editing?.exercise);
+  const chosenSet = chosen?.sets.find((s) => s.id === editing?.set);
+  const added = add ? lookup.find(add) : undefined;
+  const close = () => {
+    setEditing(null);
+    if (add) router.setParams({ add: undefined });
   };
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <Stack.Screen options={{ title: isNew ? 'Workout complete' : workout.name }} />
-      <Screen edgesTop={false} bottomPad={isNew ? BOTTOM_BAR_SPACE : S.xl}>
-        {isNew ? (
-          <Card variant="hero" style={{ alignItems: 'center' }}>
-            <Ionicons name="trophy-outline" size={36} color={C.text} />
-            <View style={{ gap: 4, alignItems: 'center' }}>
-              <Txt v="hero">Nice work</Txt>
-              <Txt color={C.textMuted} style={{ textAlign: 'center' }}>
-                {workout.prs?.length
-                  ? `You set ${plural(workout.prs.length, 'personal record')}.`
-                  : 'Logged. Beat these numbers next time.'}
-              </Txt>
-            </View>
-          </Card>
-        ) : null}
-
-        <View style={{ gap: S.sm }}>
-          <View style={{ gap: 2 }}>
-            <Txt v="title">{workout.name}</Txt>
-            <Txt color={C.textMuted}>
-              {formatDateLong(workout.startedAt)} · {formatTime(workout.startedAt)}
-            </Txt>
-            {workout.planName ? <Txt v="small">{workout.planName}</Txt> : null}
-          </View>
-          {phaseTag || workout.gameMode ? (
-            <Row gap={6} style={{ flexWrap: 'wrap' }}>
-              {phaseTag ? <Tag label={phaseTag} /> : null}
-              {workout.gameMode ? <Tag label="Game mode" /> : null}
-            </Row>
-          ) : null}
+      <Stack.Screen options={{ title: isNew ? 'Workout complete' : formatDate(workout.startedAt) }} />
+      <Screen edgesTop={false} bottomPad={isNew ? BOTTOM_BAR_SPACE : S.xl} contentStyle={{ gap: 14 }}>
+        <View style={{ gap: 2 }}>
+          <Txt v="title">{workout.name}</Txt>
+          {isNew ? (
+            <Txt>{records.length ? `Nice work: ${plural(records.length, 'new record')}.` : 'Nice work.'}</Txt>
+          ) : (
+            <Txt v="small">{formatDateLong(workout.startedAt)}</Txt>
+          )}
+          {about ? <Txt v="small">{about}</Txt> : null}
         </View>
 
-        <Row gap={S.sm} align="stretch">
-          <StatTile label="Duration" value={formatDuration(workoutDurationMs(workout))} />
-          <StatTile label="Volume" value={formatVolume(workoutVolume(workout))} />
-          <StatTile label="Sets" value={String(workoutSetCount(workout))} />
+        <Row align="flex-start">
+          <Figure value={formatDuration(workoutDurationMs(workout))} sub={`${formatTime(workout.startedAt)}–${formatTime(workout.startedAt + workoutDurationMs(workout))}`} />
+          <Figure value={plural(workoutSetCount(workout), 'set')} sub={formatVolume(workoutVolume(workout))} />
+          {records.length ? <Figure value={plural(records.length, 'record')} sub="open an exercise" /> : null}
         </Row>
 
-        {workout.prs?.length ? (
-          <>
-            <SectionTitle title="Personal records" />
-            <Card>
-              {workout.prs.map((pr, i) => (
-                <Row key={i} gap={S.md} align="flex-start">
-                  <Tag label="PR" style={{ marginTop: 1 }} />
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Txt v="h2">{lookup.get(pr.exerciseId).name}</Txt>
-                    <Txt v="small">
-                      {PR_LABEL[pr.kind]}: {prValue(pr)}
-                    </Txt>
-                  </View>
-                </Row>
-              ))}
-            </Card>
-          </>
-        ) : null}
-
-        {next?.exercises.length ? (
-          <>
-            <SectionTitle title={next.phase === 'deload' ? 'Next time · lighter week' : 'Next time'} />
-            <Card>
-              {next.exercises.map((n) => (
-                <View key={n.id} style={{ gap: 2 }}>
-                  <Txt v="h2">{n.name}</Txt>
-                  <Txt>{n.goal}</Txt>
-                  <Txt v="small">{n.reason}</Txt>
-                </View>
-              ))}
-            </Card>
-          </>
-        ) : null}
-
-        <SectionTitle
-          title={editing ? 'Tap a set to change it' : 'Exercises'}
-          right={<Button variant="ghost" title={editing ? 'Done' : 'Correct a set'} onPress={() => setEditing(!editing)} style={styles.edit} />}
-        />
-        {workout.exercises.map((e) => {
-          const ex = lookup.get(e.exerciseId);
-          const labels = setLabels(e.sets);
-          return (
-            <Card key={e.id}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${ex.name}: open the exercise`}
-                onPress={() => router.push(`/exercise/${e.exerciseId}`)}
-                style={styles.exercise}>
-                {e.itemKey ? <ItemBadge label={e.itemKey} superset={!!e.group} /> : null}
-                <Txt v="h2" style={{ flex: 1 }}>
-                  {ex.name}
-                </Txt>
-                {e.pain != null ? <Tag label={`Pain ${e.pain}/10`} tone={painTone(e.pain)} /> : null}
-                <Ionicons name="chevron-forward" size={18} color={C.textFaint} />
-              </Pressable>
-              <Divider />
-              <View style={{ gap: editing ? 0 : S.sm }}>
-                {e.sets.map((s, i) => {
-                  const row = (
-                    <>
-                      <View style={styles.setBadge}>
-                        <Text style={styles.setBadgeText}>{labels[i]}</Text>
-                      </View>
-                      <Txt style={{ flex: 1 }}>{formatSet(ex, s.weight, s.reps)}</Txt>
-                      {s.restSec != null && !editing ? <Txt v="caption">rest {formatClock(s.restSec)}</Txt> : null}
-                      {s.rir != null ? <Txt v="small">RIR {s.rir}</Txt> : null}
-                      {editing ? <Ionicons name="create-outline" size={18} color={C.text} /> : null}
-                    </>
-                  );
-                  return editing ? (
-                    <Pressable
-                      key={s.id}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Change ${labels[i] === 'W' ? 'warm-up set' : `set ${labels[i]}`} of ${ex.name}: ${formatSet(ex, s.weight, s.reps)}`}
-                      onPress={() => setChosen({ exercise: e.id, set: s.id })}
-                      style={({ pressed }) => [styles.setRow, pressed && { opacity: 0.6 }]}>
-                      {row}
-                    </Pressable>
-                  ) : (
-                    <Row key={s.id} gap={S.md}>
-                      {row}
-                    </Row>
-                  );
-                })}
-              </View>
-              {e.note ? (
-                <Txt v="small" style={{ fontStyle: 'italic' }}>
-                  “{e.note}”
-                </Txt>
-              ) : null}
-            </Card>
-          );
-        })}
+        <View>
+          {next?.phase === 'deload' ? <Txt v="small" style={{ paddingBottom: S.xs }}>Next time is a lighter week.</Txt> : null}
+          {workout.exercises.map((e, i) =>
+            e.id === open ? (
+              <OpenExercise
+                key={e.id}
+                we={e}
+                number={numbers[i]}
+                records={records.filter((pr) => pr.exerciseId === e.exerciseId)}
+                onClose={() => setOpen(null)}
+                onSet={(set) => setEditing({ exercise: e.id, set })}
+                onAdd={() => setEditing({ exercise: e.id })}
+              />
+            ) : (
+              <ExerciseRow
+                key={e.id}
+                number={numbers[i]}
+                superset={!!e.group}
+                ex={lookup.get(e.exerciseId)}
+                sets={e.sets}
+                planned={e.sets}
+                tag={records.some((pr) => pr.exerciseId === e.exerciseId) ? <Tag label="Record" /> : undefined}
+                note={next?.exercises.filter((n) => n.id === e.id).map((n) => `Next time ${n.goal}`)[0]}
+                onPress={() => setOpen(e.id)}
+              />
+            ),
+          )}
+          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/exercises', params: { to: workout.id } })} style={({ pressed }) => [styles.add, pressed && { opacity: 0.7 }]}>
+            <Ionicons name="add" size={22} color={C.text} style={styles.addIcon} />
+            <Txt v="h2">Add exercise</Txt>
+          </Pressable>
+        </View>
 
         <Button title="Delete workout" variant="danger" icon="trash-outline" onPress={onDelete} />
       </Screen>
-      {chosenExercise && chosenSet ? (
+
+      {chosen ? (
         <CorrectSetSheet
-          key={chosenSet.id}
-          ex={lookup.get(chosenExercise.exerciseId)}
-          set={chosenSet}
-          title={`${lookup.get(chosenExercise.exerciseId).name}, ${chosenSet.type === 'warmup' ? 'warm-up' : `set ${setLabels(chosenExercise.sets)[chosenExercise.sets.indexOf(chosenSet)]}`}`}
-          onSave={(correction) => {
-            correctSet(workout.id, chosenExercise.id, chosenSet.id, correction);
-            setChosen(null);
+          key={editing?.set ?? 'new'}
+          ex={lookup.get(chosen.exerciseId)}
+          set={chosenSet ?? { ...chosen.sets[chosen.sets.length - 1], type: 'normal', rir: null }}
+          title={`${lookup.get(chosen.exerciseId).name}, ${!chosenSet ? 'new set' : chosenSet.type === 'warmup' ? 'warm-up' : `set ${setLabels(chosen.sets)[chosen.sets.indexOf(chosenSet)]}`}`}
+          onSave={(values) => {
+            if (chosenSet) correctSet(workout.id, chosen.id, chosenSet.id, values);
+            else addSetTo(workout.id, chosen.id, values);
+            close();
           }}
-          onDelete={onDeleteSet}
-          onClose={() => setChosen(null)}
+          onDelete={
+            chosenSet
+              ? () => {
+                  close();
+                  // A workout needs a set: taking out the last one is deleting the workout.
+                  if (workout.exercises.length === 1 && chosen.sets.length === 1) void onDelete();
+                  else correctSet(workout.id, chosen.id, chosenSet.id, null);
+                }
+              : undefined
+          }
+          onClose={close}
+        />
+      ) : added ? (
+        <CorrectSetSheet
+          key={added.id}
+          ex={added}
+          set={{ type: 'normal', weight: null, reps: null, rir: null }}
+          title={`${added.name}, set 1`}
+          onSave={(values) => {
+            addExerciseTo(workout.id, added.id, values);
+            close();
+          }}
+          onClose={close}
         />
       ) : null}
       {isNew ? (
@@ -245,20 +197,55 @@ export default function WorkoutDetailScreen() {
   );
 }
 
+function Figure({ value, sub }: { value: string; sub: string }) {
+  return (
+    <View style={{ flex: 1 }}>
+      <Text style={styles.figure}>{value}</Text>
+      <Txt v="small">{sub}</Txt>
+    </View>
+  );
+}
+
+function OpenExercise({ we, number, records, onClose, onSet, onAdd }: {
+  we: WorkoutExercise;
+  number: string;
+  records: readonly PR[];
+  onClose: () => void;
+  onSet: (setId: string) => void;
+  onAdd: () => void;
+}) {
+  const lookup = useExerciseLookup();
+  const ex = lookup.get(we.exerciseId);
+  const labels = setLabels(we.sets);
+  return (
+    <View style={styles.card}>
+      <Row gap={10} align="flex-start">
+        <View style={{ paddingTop: 1 }}>
+          <NumberBadge label={number} superset={!!we.group} />
+        </View>
+        <Pressable accessibilityRole="button" aria-expanded accessibilityLabel={`${ex.name}. Close.`} onPress={onClose} style={{ flex: 1, minHeight: 44, gap: 2 }}>
+          <Text role="heading" aria-level={2} style={styles.name}>{ex.name}</Text>
+          {records.length ? records.map((pr) => <Txt key={pr.kind} v="small" color={C.text}>{prText(pr)}</Txt>) : <Txt v="small">Tap a set to change it</Txt>}
+        </Pressable>
+        {we.pain != null ? <Tag label={`Pain ${we.pain}/10`} tone={painTone(we.pain)} /> : null}
+      </Row>
+      {we.sets.map((s, i) => (
+        <SetRow key={s.id} ex={ex} set={{ ...s, done: true }} label={labels[i]} planned={s} onOpen={() => onSet(s.id)} />
+      ))}
+      {we.note ? <Txt v="small" style={{ paddingVertical: S.xs }}>“{we.note}”</Txt> : null}
+      <Row>
+        <Button variant="ghost" icon="add" title="Add a set" onPress={onAdd} style={{ paddingHorizontal: 6 }} />
+        <View style={{ flex: 1 }} />
+        <Button variant="ghost" title="See the exercise" iconRight="chevron-forward" onPress={() => router.push(`/exercise/${we.exerciseId}`)} style={{ paddingHorizontal: 6 }} />
+      </Row>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  // Pulled into the card's padding so the tap target is 44 px without making the card taller.
-  exercise: { flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 44, marginVertical: -6 },
-  // A 44 px target that doesn't make the title row taller.
-  edit: { marginVertical: -14, marginRight: -14 },
-  setRow: { flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 44 },
-  setBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: C.outline,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  setBadgeText: { ...T.secondary, fontSize: 12, lineHeight: 16, fontWeight: '600', color: C.textMuted },
+  figure: { fontSize: 20, lineHeight: 26, fontWeight: '700', color: C.text, fontVariant: ['tabular-nums'] },
+  card: { marginHorizontal: -8, marginVertical: S.sm, paddingTop: S.md, paddingBottom: 6, paddingLeft: 14, paddingRight: S.md, borderRadius: R.card, backgroundColor: C.surface },
+  name: { ...T.button, fontWeight: '700', color: C.text },
+  add: { flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 56 },
+  addIcon: { width: 30, textAlign: 'center' },
 });
