@@ -1,5 +1,4 @@
 // Shared building blocks. Sizes, colours and type come from src/theme.ts (docs/design.md).
-import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps, ReactNode } from 'react';
 import {
   Modal,
@@ -16,7 +15,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import Ionicons from '@/components/Icon';
 import { useHoldToRepeat } from '@/components/useHoldToRepeat';
+import { pressedState } from '@/lib/a11y';
 import { C, R, S, SIZE, T, TONE, type ToneName } from '@/theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -29,7 +30,8 @@ export function Txt({
   style,
   ...rest
 }: TextProps & { v?: TxtVariant; color?: string }) {
-  return <Text style={[txt[v], color ? { color } : null, style]} {...rest} />;
+  // A screen's title is its heading, for whoever finds their way by headings.
+  return <Text accessibilityRole={v === 'title' ? 'header' : undefined} style={[txt[v], color ? { color } : null, style]} {...rest} />;
 }
 
 const txt = StyleSheet.create({
@@ -201,7 +203,7 @@ export function Button({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: !!disabled }}
+      aria-disabled={!!disabled}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -282,7 +284,7 @@ export function Chip({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={selected == null ? undefined : { selected }}
+      {...(selected == null ? null : pressedState(selected))}
       onPress={onPress}
       style={({ pressed }) => [styles.chip, { backgroundColor: t.bg }, pressed && styles.pressed, style]}>
       {icon ? <Ionicons name={icon} size={16} color={t.fg} /> : null}
@@ -433,7 +435,7 @@ export function ToggleRow({
   return (
     <Pressable
       accessibilityRole="switch"
-      accessibilityState={{ checked: value }}
+      aria-checked={value}
       accessibilityLabel={title}
       onPress={() => onChange(!value)}
       style={styles.toggleRow}>

@@ -1,6 +1,6 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { StyleSheet, Text, View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { RichText } from '@/components/RichText';
 import { Bullet, Card, Row, Txt, type IconName } from '@/components/ui';
 import type { Block, Tone } from '@/data/guide';

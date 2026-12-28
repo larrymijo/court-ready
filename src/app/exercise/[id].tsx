@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { View, type ScrollViewProps } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { MovementLoop } from '@/components/MovementLoop';
 import { LiftProgress } from '@/components/progress/LiftProgress';
 import { PeriodButton } from '@/components/progress/PeriodButton';

@@ -31,7 +31,7 @@ export default function EditDayScreen() {
             <ListRow title={name} subtitle={`${ref.kind === 'gym' ? 'Gym' : 'Sport'} · ${minutes ? `${minutes} min` : 'Unscheduled time'}`}
               leading={<SessionMark kind={ref.kind} />} chevron={!!resolved} onPress={resolved ? open : undefined} divider />
             <Row gap={S.xs} style={{ flexWrap: 'wrap', paddingVertical: S.xs }}>
-              <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: optional }} accessibilityLabel="Optional"
+              <Pressable accessibilityRole="checkbox" aria-checked={optional} accessibilityLabel="Optional"
                 onPress={() => edit((plan) => setEditorSessionOptional(plan, day, index, !optional))}
                 style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: S.xs, minHeight: SIZE.touch, minWidth: 82 }}>
                 <Check done={optional} size={18} />

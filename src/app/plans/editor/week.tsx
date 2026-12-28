@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { EditorHeading, EditorMissing, EditorPage, EditorWeekDay, SessionMark } from '@/components/plan/Editor';
 import { Button, Card, ProgressBar, Row, SectionTitle, Txt } from '@/components/ui';
 import { pruneUnscheduledSports } from '@/lib/planEdit';
@@ -86,7 +86,7 @@ export default function EditWeekScreen() {
         })}
       </Card>
       <Card variant="list">
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: showTotals }}
+        <Pressable accessibilityRole="button" aria-expanded={showTotals}
           onPress={() => setShowTotals((open) => !open)}
           style={{ minHeight: SIZE.touch, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Txt v="h2">Week totals</Txt>

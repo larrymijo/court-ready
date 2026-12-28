@@ -1,6 +1,6 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { Txt } from '@/components/ui';
 import { jointNames, type EasierGroup, type Suggestion } from '@/lib/suggest';
 import { C, SIZE } from '@/theme';

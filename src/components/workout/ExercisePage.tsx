@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { MovementPreview } from '@/components/MovementLoop';
 import { Button, Chip, IconButton, Row, Sheet, Txt, fieldStyle, type SheetAction } from '@/components/ui';
 import { PainPicker, painTone } from '@/components/workout/PainPicker';

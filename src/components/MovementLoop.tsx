@@ -1,9 +1,9 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { useIsFocused } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { Sheet, Txt } from '@/components/ui';
 import { findExercise } from '@/lib/exerciseCatalog';
 import { getMovementPair } from '@/lib/exerciseMedia';

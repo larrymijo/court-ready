@@ -1,11 +1,12 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { EffortPicker } from '@/components/sport/ScalePicker';
 import { NumberStepper } from '@/components/sport/NumberStepper';
 import { Card, Divider, fieldStyle, Txt } from '@/components/ui';
 import { PainPicker } from '@/components/workout/PainPicker';
+import { pressedState } from '@/lib/a11y';
 import { paceText, SPORT_MINUTES_MAX, type SportEntry, type SportField } from '@/lib/sportSession';
 import type { SportDef } from '@/lib/types';
 import { C, R, S, T } from '@/theme';
@@ -139,7 +140,7 @@ export function SportLogFields({
                 <Pressable
                   key={String(isMatch)}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
+                  {...pressedState(on)}
                   onPress={() => onChange({ match: on ? undefined : isMatch })}
                   style={[styles.segment, on && styles.segmentOn]}>
                   <Text style={[styles.segmentText, on && { color: C.onAccent }]}>{isMatch ? 'Match' : 'Practice'}</Text>

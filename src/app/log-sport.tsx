@@ -160,7 +160,7 @@ export default function LogSportScreen() {
 
 function DoneRow({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={onPress} style={styles.done}>
+    <Pressable accessibilityRole="checkbox" aria-checked={on} onPress={onPress} style={styles.done}>
       <Check done={on} size={24} />
       <Txt v="body">{label}</Txt>
     </Pressable>

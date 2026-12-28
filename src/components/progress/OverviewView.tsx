@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { BodyMap } from '@/components/charts/BodyMap';
 import { useChartWidth } from '@/components/charts/parts';
 import { Sparkline } from '@/components/charts/Sparkline';

@@ -1,7 +1,7 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { PlanTags } from '@/components/plan/PlanTags';
 import { BOTTOM_BAR_SPACE, BottomBar, Button, Card, ListRow, Screen, SectionTitle, Txt } from '@/components/ui';
 import { todayISO } from '@/lib/dates';

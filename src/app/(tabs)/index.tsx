@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { ChooseWorkoutSheet } from '@/components/plan/ChooseWorkoutSheet';
 import { DayLogTiles } from '@/components/today/DayLogTiles';
 import { logPastSession, SportMark, SportPrepLinks, SportSessionCard, startPlannedSport } from '@/components/today/SportSessionCard';

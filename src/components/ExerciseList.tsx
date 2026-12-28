@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, SectionList, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import Ionicons from '@/components/Icon';
 import { MovementPreview } from '@/components/MovementLoop';
 import { MovementCredits } from '@/components/library/MovementCredits';
 import { Button, Chip, ListRow, RowBadge, SectionTitle, Sheet, Txt } from '@/components/ui';

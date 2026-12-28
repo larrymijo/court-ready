@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { BOTTOM_BAR_SPACE, BottomBar, Button, Check, PageHeader, Screen, Sheet, Txt, fieldStyle } from '@/components/ui';
 import { EQUIPMENT, MUSCLE_GROUPS, exerciseLabel } from '@/lib/exerciseCatalog';
 import { parseNumber } from '@/lib/format';
@@ -77,7 +77,7 @@ export default function NewExerciseScreen() {
         <View style={styles.helperPanel}>
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ expanded: helpersOpen }}
+            aria-expanded={helpersOpen}
             onPress={() => setHelpersOpen(!helpersOpen)}
             style={styles.helperHeader}>
             <Txt v="h2" style={styles.grow}>Helper muscles</Txt>
@@ -93,7 +93,7 @@ export default function NewExerciseScreen() {
                     key={group}
                     accessibilityRole="checkbox"
                     accessibilityLabel={exerciseLabel(group)}
-                    accessibilityState={{ checked: selected }}
+                    aria-checked={selected}
                     onPress={() => setHelpers((current) => current.includes(group)
                       ? current.filter((g) => g !== group) : [...current, group])}
                     style={styles.helper}>
@@ -116,7 +116,7 @@ export default function NewExerciseScreen() {
               <Pressable
                 key={option.value}
                 accessibilityRole="radio"
-                accessibilityState={{ checked: tracking === option.value }}
+                aria-checked={tracking === option.value}
                 accessibilityLabel={option.label}
                 onPress={() => { setTracking(option.value); setError(''); }}
                 style={styles.logChoice}>

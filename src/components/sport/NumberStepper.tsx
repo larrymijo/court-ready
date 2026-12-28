@@ -1,6 +1,6 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { NumInput } from '@/components/NumInput';
 import { useHoldToRepeat } from '@/components/useHoldToRepeat';
 import { formatKg } from '@/lib/format';

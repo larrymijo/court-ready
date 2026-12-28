@@ -1,7 +1,7 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { BodyMap } from '@/components/charts/BodyMap';
 import { MiniBars } from '@/components/charts/Sparkline';
 import { Note } from '@/components/progress/parts';

@@ -65,7 +65,7 @@ export function ChecklistCard({
             <View style={styles.step}>
               <Pressable
                 accessibilityRole="checkbox"
-                accessibilityState={{ checked: on }}
+                aria-checked={on}
                 accessibilityLabel={step.text}
                 onPress={() => onToggle(i)}
                 style={styles.stepMain}>

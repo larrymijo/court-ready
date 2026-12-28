@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { Sparkline } from '@/components/charts/Sparkline';
 import { Note } from '@/components/progress/parts';
 import type { ProgressData } from '@/components/progress/useProgressData';

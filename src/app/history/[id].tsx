@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { CorrectSetSheet } from '@/components/history/CorrectSetSheet';
 import { SportSessionView } from '@/components/history/SportSessionView';
 import { ItemBadge } from '@/components/ItemBadge';

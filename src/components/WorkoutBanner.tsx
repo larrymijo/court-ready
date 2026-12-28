@@ -1,7 +1,7 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { useSportNow } from '@/components/sport/useSportNow';
 import { sportDef } from '@/data/sports';
 import { formatClock, formatElapsed, plural } from '@/lib/format';

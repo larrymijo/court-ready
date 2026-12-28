@@ -1,7 +1,7 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { WeekLegend, WeekList } from '@/components/plan/WeekList';
 import { TabScreen } from '@/components/TabScreen';
 import { Button, Card, ListRow, PageHeader, RowBadge, SectionTitle, Txt } from '@/components/ui';

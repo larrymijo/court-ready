@@ -1,9 +1,9 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { ChecklistCard } from '@/components/ChecklistCard';
 import { SessionBar } from '@/components/sport/SessionBar';
 import { SessionHeader } from '@/components/sport/SessionHeader';

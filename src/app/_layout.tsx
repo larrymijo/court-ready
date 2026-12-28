@@ -3,7 +3,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { DialogHost } from '@/components/DialogHost';
@@ -52,6 +52,15 @@ function WebBackButton({ canGoBack }: { canGoBack?: boolean }) {
   );
 }
 
+/** The title in the web app's title bar. Pages that have their title on the page have none here, not an empty heading. */
+function WebTitle({ children }: { children: string }) {
+  return children ? (
+    <Text accessibilityRole="header" numberOfLines={1} style={{ ...T.button, color: C.text }}>
+      {children}
+    </Text>
+  ) : null;
+}
+
 export default function RootLayout() {
   const hydrated = useHydrated();
   const { loadFailed } = useStorageStatus();
@@ -88,6 +97,7 @@ export default function RootLayout() {
               headerBackButtonDisplayMode: 'minimal',
               // The phone apps keep their own system back button.
               headerLeft: Platform.OS === 'web' ? WebBackButton : undefined,
+              ...(Platform.OS === 'web' ? { headerTitle: WebTitle } : {}),
               contentStyle: { backgroundColor: C.bg },
             }}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

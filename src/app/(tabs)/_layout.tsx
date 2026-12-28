@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import { View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import Ionicons from '@/components/Icon';
 import { UpdateNotice } from '@/components/UpdateNotice';
 import { FLOATING_BAR_SPACE, FLOATING_BAR_STEP, SportBanner, WorkoutBanner } from '@/components/WorkoutBanner';
 import type { IconName } from '@/components/ui';

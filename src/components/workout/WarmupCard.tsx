@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { ChecklistMovementPreviews } from '@/components/MovementLoop';
 import { Check, IconButton, Txt } from '@/components/ui';
 import { checklist } from '@/data/checklists';
@@ -22,7 +22,7 @@ export function WarmupCard({ kind, folded }: { kind: 'upper' | 'lower'; folded?:
     <View style={styles.card}>
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
+        aria-expanded={open}
         onPress={() => setOpen(!open)}
         style={styles.header}>
         {allDone ? <Check done size={24} /> : <Ionicons name="flame-outline" size={22} color={C.textMuted} />}
@@ -43,7 +43,7 @@ export function WarmupCard({ kind, folded }: { kind: 'upper' | 'lower'; folded?:
                 <View style={styles.step}>
                   <Pressable
                     accessibilityRole="checkbox"
-                    accessibilityState={{ checked: on }}
+                    aria-checked={on}
                     accessibilityLabel={step.text}
                     onPress={() => toggle(i)}
                     style={styles.stepMain}>

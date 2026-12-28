@@ -1,8 +1,9 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { NumInput } from '@/components/NumInput';
 import { Check, Row, Txt } from '@/components/ui';
+import { pressedState } from '@/lib/a11y';
 import { formatSet, plural } from '@/lib/format';
 import type { SetGoal } from '@/lib/progression';
 import type { ExerciseDef, WorkoutSet } from '@/lib/types';
@@ -195,7 +196,7 @@ export function CurrentSet({
                 key={n}
                 accessibilityRole="button"
                 accessibilityLabel={n === 3 ? '3 or more reps in reserve' : `${n} reps in reserve`}
-                accessibilityState={{ selected: on }}
+                {...pressedState(on)}
                 onPress={() => onRir(on ? null : n)}
                 style={[styles.rir, on && { backgroundColor: C.text }]}>
                 <Text style={[styles.rirText, on && { color: C.onAccent }]}>{n === 3 ? '3+' : n}</Text>

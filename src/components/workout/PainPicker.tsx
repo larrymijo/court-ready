@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { pressedState } from '@/lib/a11y';
 import { C, R, SIZE, T, TONE } from '@/theme';
 
 /** From the guide's pain rules: 0–2 train as planned, 3 careful, 4 or more stop. Only 4+ is red. */
@@ -26,7 +27,7 @@ export function PainPicker({ value, onChange }: { value: number | null; onChange
                 key={i}
                 accessibilityRole="button"
                 accessibilityLabel={`Pain ${i}`}
-                accessibilityState={{ selected: on }}
+                {...pressedState(on)}
                 onPress={() => onChange(on ? null : i)}
                 style={[styles.cell, on && { backgroundColor: stop ? C.danger : TONE.strong.bg }]}>
                 <Text style={[styles.num, on && { color: C.onAccent }]}>{i}</Text>

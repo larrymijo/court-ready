@@ -1,9 +1,9 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, type ErrorBoundaryProps } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import Ionicons from '@/components/Icon';
 import { DialogHost } from '@/components/DialogHost';
 import { Button, Txt } from '@/components/ui';
 import { canPickBackupFile, pickBackupFile, saveBackup } from '@/lib/backup';

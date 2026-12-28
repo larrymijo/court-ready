@@ -1,6 +1,6 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 
+import Ionicons from '@/components/Icon';
 import { TrainingRows } from '@/components/charts/TrainingDays';
 import { CardHead, Note } from '@/components/progress/parts';
 import { usePeriod } from '@/components/progress/useProgressData';

@@ -1,7 +1,7 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { Button, Check, Sheet, Txt } from '@/components/ui';
 import { DAY_LONG } from '@/data/schedule';
 import { plural } from '@/lib/format';
@@ -150,7 +150,7 @@ export function ChooseWorkoutSheet({
               <View key={p.planId}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityState={{ expanded }}
+                  aria-expanded={expanded}
                   accessibilityLabel={`${p.planName}: ${expanded ? 'hide' : 'show'} its workouts`}
                   onPress={() => setOpen(expanded ? null : p.planId)}
                   style={[styles.planRow, !expanded && styles.divider]}>

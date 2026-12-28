@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { pressedState } from '@/lib/a11y';
 import { C, R, SIZE, T, TONE } from '@/theme';
 
 const ROWS = [
@@ -20,7 +21,7 @@ export function EffortPicker({ value, onChange }: { value: number | undefined; o
                 key={i}
                 accessibilityRole="button"
                 accessibilityLabel={`Effort ${i}`}
-                accessibilityState={{ selected: on }}
+                {...pressedState(on)}
                 onPress={() => onChange(on ? undefined : i)}
                 style={[styles.cell, on && { backgroundColor: TONE.strong.bg }]}>
                 <Text style={[styles.num, on && { color: C.onAccent }]}>{i}</Text>

@@ -1,7 +1,7 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { Button, Card, Check, Txt } from '@/components/ui';
 import { DAY_SHORT } from '@/data/schedule';
 import { parseISODate } from '@/lib/dates';

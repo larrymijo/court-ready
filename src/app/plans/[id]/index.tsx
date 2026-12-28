@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { useBackToPlans, useOpenDraft } from '@/components/plan/Editor';
 import { usePlanActivation } from '@/components/plan/PlanActivation';
 import { PlanTags } from '@/components/plan/PlanTags';

@@ -1,7 +1,7 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { Card, Row, Tag, Txt, type IconName } from '@/components/ui';
 import { useExerciseLookup } from '@/store/useExerciseLookup';
 import { formatDate, formatDuration, formatSet, formatTime, formatVolume, plural } from '@/lib/format';

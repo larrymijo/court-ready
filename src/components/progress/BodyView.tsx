@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
+import Ionicons from '@/components/Icon';
 import { LineChart } from '@/components/charts/LineChart';
 import { Button, Card, EmptyState, ListRow, Row, SectionTitle, Stat, StatTile, Txt } from '@/components/ui';
 import { weeklyAdvice } from '@/lib/body';

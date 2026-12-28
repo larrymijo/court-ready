@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Txt } from '@/components/ui';
+import { pressedState } from '@/lib/a11y';
 import type { DayLog } from '@/lib/types';
 import { C, R, SIZE, T } from '@/theme';
 
@@ -19,7 +20,7 @@ export function RestedPicker({ value, onChange }: { value?: Rested; onChange: (v
             key={n}
             accessibilityRole="button"
             accessibilityLabel={`Rested ${n} of 5`}
-            accessibilityState={{ selected: on }}
+            {...pressedState(on)}
             onPress={() => onChange(on ? null : n)}
             style={[styles.cell, on && { backgroundColor: C.text }]}>
             <Text style={[styles.num, on && { color: C.onAccent }]}>{n}</Text>
