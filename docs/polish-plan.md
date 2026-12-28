@@ -2,7 +2,7 @@
 
 This is the Court-Ready polish plan (first written 9 Nov 2026), revised on 11 Nov 2026 for a broader direction: the app becomes **Hybrid**, one place for sport and gym training in the same weekly plan. The file keeps its name so existing links still work.
 
-**Status on 28 Dec 2026.** Phases 0 to 9 are live in Hybrid (phase 7 since 24 Dec, phases 8 and 9 since 28 Dec). Phase 10 is on beta since 28 Dec and waits for the owner's trial on the phone.
+**Status on 28 Dec 2026.** Phases 0 to 10 are live in Hybrid (phase 7 since 24 Dec, phases 8, 9 and 10 since 28 Dec). Phase 11 is drawn on the canvas and waits for the owner's approval; nothing of it is built.
 
 Design reference: [Court-Ready Monochrome canvas](https://claude.ai/artifact/2C6G8CAQJLNT8wrDwTv3LU) with eight screens. The new screens (plan list, week view, week editor, sport session) are drawn there at the start of their phase and agreed before they are built.
 
@@ -28,7 +28,7 @@ Design reference: [Court-Ready Monochrome canvas](https://claude.ai/artifact/2C6
 | 4. Workout flow | 7. Workout flow | Unchanged; live in the main app since 24 Dec |
 | 5. Daily check-in | 8. Daily check-in | Unchanged; live in the main app since 28 Dec |
 | 6. Stats | 9. Stats | Adds sports; live in the main app since 28 Dec |
-| 7. Smarter suggestions | 10. Exercise suggestions | Unchanged |
+| 7. Smarter suggestions | 10. Exercise suggestions | Unchanged; live in the main app since 28 Dec |
 | | 11. Plan suggestions | New |
 | 8. Later | 12. Later | Adds items |
 
@@ -512,7 +512,7 @@ Needs: phases 3, 4, 7 and 8.
 
 Done when: the body map and the ranking agree, empty states read well with no data, and a year of generated data scrolls smoothly.
 
-### Phase 10. Exercise suggestions (was phase 7, on beta since 28 Dec)
+### Phase 10. Exercise suggestions (was phase 7, live since 28 Dec)
 
 You get: swaps that say why they are suggested, easier options when something hurts, and a few extra sets when the week falls short.
 
@@ -540,7 +540,7 @@ Needs: phases 5 and 9.
 
 Done when: every suggestion says why it is suggested, and a pain rating of 4+ offers lower-stress options first.
 
-### Phase 11. Plan suggestions (new)
+### Phase 11. Plan suggestions (new, drawn 28 Dec, not approved yet)
 
 You get: help choosing or shaping a plan. It starts only after plans, the editor and sports have worked reliably for a few weeks, and it stays separate from them.
 
@@ -553,6 +553,16 @@ How it is kept separate:
 - It lives in `src/lib/planSuggest/` and its own screens. It reads plans and history and returns a draft plan or a hint. It saves only through the same function the plan editor uses, and only when you tap Save.
 - Fixed rules written as code and tested. It works offline, with no server and no AI service.
 - The app works the same with it switched off or removed.
+
+Drawn on the canvas (row "Phase 11 · plan suggestions", eleven screens) on 28 Dec. Proposed rules, to approve with the drawings:
+- Three steps: goal and experience; sports with their days, the match day, and gym days; session length and equipment. Answers are filled in from the active plan and the history where they can be.
+- At most two suggestions, each from an example, with what speaks for it and what against it. The preview lists every difference from the example.
+- Days: no hard leg session the day before a planned sport, and at least one day a week without training. When the answers don't allow that, the app says so and shows what would fit.
+- A session longer than the time given loses exercises from its end. New to lifting: one set less per exercise. Equipment that isn't there: the exercise is swapped by the rules of phase 10. All of it is listed.
+- "Save as my plan" adds a plan and doesn't switch to it. "Change it first" opens it as a draft in the editor.
+- One hint at a time on the Plan tab, the first of: legs the day before a match, six training days in a row, a muscle below plan three full weeks in a row, a sport logged four weeks in a row that isn't in the plan. A change opens as a draft in the editor.
+- Closing a hint, or "Not now", hides it for four weeks. "Don't show this kind of hint" hides the kind until it is shown again from Settings.
+- Saved: the switch, the hidden kinds, and when a hint was closed. That is data version 9, with its step, its test and the rehearsal of section 11.
 
 Needs: phases 3, 4 and 6 in use for a few weeks; phase 9 for hints based on your history.
 
