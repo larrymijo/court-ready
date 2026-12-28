@@ -120,6 +120,20 @@ test.describe('a workout nobody is doing any more', () => {
     expect((await saved(page)).state.active).not.toBeNull();
   });
 
+  test('is finished after three hours, also when nobody answered the question', async ({ page }) => {
+    await page.clock.install({ time: new Date() });
+    await install(page, data);
+    await startUpperA(page);
+    await press(page, /^Log set 1/);
+    await page.clock.fastForward('01:02:00');
+    await expect(page.getByRole('heading', { name: 'Still training?' })).toBeVisible();
+    await page.clock.fastForward('02:00:00');
+    await expect(page.getByRole('heading', { name: 'Upper A was finished for you' })).toBeVisible();
+    expect((await saved(page)).state.active).toBeNull();
+    await button(page, 'OK').click();
+    await expect(dialog(page)).toHaveCount(0);
+  });
+
   test('is finished after three hours, at the time of its last set', async ({ page }) => {
     await page.clock.install({ time: new Date() });
     await install(page, data);

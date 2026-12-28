@@ -9,13 +9,13 @@ import { useStore } from '@/store/useStore';
  */
 export function syncWindows(): void {
   if (typeof window === 'undefined') return;
-  const read = () => {
-    if (useStore.persist.hasHydrated()) void useStore.persist.rehydrate();
+  const read = async () => {
+    if (useStore.persist.hasHydrated() && (await savedElsewhere())) await useStore.persist.rehydrate();
   };
   window.addEventListener('storage', (event) => {
-    if (event.key === STORE_KEY && event.newValue) read();
+    if (event.key === STORE_KEY && event.newValue) void read();
   });
-  document.addEventListener('visibilitychange', async () => {
-    if (document.visibilityState === 'visible' && (await savedElsewhere())) read();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void read();
   });
 }

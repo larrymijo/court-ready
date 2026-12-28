@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { currentDialog } from '@/lib/dialog';
+import { ask, currentDialog } from '@/lib/dialog';
 import { confirm, notify } from '@/lib/platform';
 import type { Workout } from '@/lib/types';
 import { DATA_VERSION } from '@/store/migrations';
@@ -56,6 +56,8 @@ describe('a save that does not fit', () => {
     expect(getStorageStatus().saveFailed).toBe(true);
     // What was logged is still in the app, so a backup made now holds it.
     expect(JSON.parse(state().exportData()).dayLogs).toContainEqual({ date: '2026-12-28', kcal: 500 });
+    // What the storage has is older, not another window's, so it isn't read over this.
+    expect(await savedElsewhere()).toBe(false);
 
     setItem.mockImplementation(realSetItem);
     state().logDay('2026-12-28', { kcal: 600 });
@@ -264,6 +266,18 @@ describe('questions', () => {
     expect(currentDialog()?.options.map((o) => [o.label, o.kind])).toEqual([['Delete day', 'danger'], ['Keep it', 'main']]);
     currentDialog()!.answer(true);
     expect(await answer).toBe(true);
+    expect(currentDialog()).toBeUndefined();
+  });
+
+  it('go away when they no longer matter', async () => {
+    const stop = new AbortController();
+    const first = ask('Still training?', undefined, [{ label: 'Finish', value: true }], false, stop.signal);
+    const second = ask('Another question', undefined, [{ label: 'OK', value: true }], false);
+    stop.abort();
+    expect(await first).toBe(false);
+    expect(currentDialog()?.title).toBe('Another question');
+    currentDialog()!.answer(true);
+    expect(await second).toBe(true);
     expect(currentDialog()).toBeUndefined();
   });
 

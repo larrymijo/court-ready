@@ -32,7 +32,7 @@ export function IdleWorkout() {
   useEffect(() => {
     if (!open) return;
     let touchedAt = 0;
-    let asking = false;
+    let question: AbortController | null = null;
 
     const show = (id: string) => {
       const to = `/history/${id}` as const;
@@ -43,13 +43,14 @@ export function IdleWorkout() {
     const check = async () => {
       const { active } = useStore.getState();
       const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
-      if (!active || asking || hidden) return;
+      if (!active || hidden) return;
       const step = idleStep(active, touchedAt, Date.now());
-      if (step === 'none') return;
-      asking = true;
+      if (step === 'none' || (step === 'ask' && question)) return;
       const sets = loggedSets(active);
 
       if (step === 'finish') {
+        // Nobody answered in all that time.
+        question?.abort();
         const until = formatTime(lastSetAt(active));
         const id = finishAtLastSet();
         // The workout page has nothing left to show.
@@ -65,6 +66,7 @@ export function IdleWorkout() {
         return;
       }
 
+      const asked = (question = new AbortController());
       const quiet = formatDuration(Date.now() - Math.max(lastSetAt(active), touchedAt));
       const done = await ask(
         'Still training?',
@@ -73,8 +75,10 @@ export function IdleWorkout() {
           ? [{ label: 'Finish workout', value: true, kind: 'main' }, { label: 'Keep training', value: false }]
           : [{ label: 'Discard workout', value: true, kind: 'danger' }, { label: 'Keep training', value: false, kind: 'main' }],
         false,
+        asked.signal,
       );
-      asking = false;
+      question = null;
+      if (asked.signal.aborted) return;
       if (!done) {
         touchedAt = Date.now();
         return;
@@ -94,6 +98,7 @@ export function IdleWorkout() {
     });
     void check();
     return () => {
+      question?.abort();
       unsubscribe();
       clearInterval(timer);
       appState.remove();

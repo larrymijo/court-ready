@@ -43,8 +43,12 @@ export function rawData(): Promise<string | null> {
   return AsyncStorage.getItem(STORE_KEY);
 }
 
-/** Whether another window saved something since this one last read or saved. */
+/**
+ * Whether another window saved something since this one last read or saved. Never while a save failed:
+ * then this window holds changes that are nowhere else, and reading would throw them away.
+ */
 export async function savedElsewhere(): Promise<boolean> {
+  if (getStorageStatus().saveFailed) return false;
   const text = await rawData();
   return text !== null && text !== known;
 }

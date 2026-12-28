@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { todayISO } from '@/lib/dates';
 import { trainedFor } from './data';
 import { button, errorsOf, heading, install, saved } from './helpers';
 
@@ -24,10 +25,13 @@ test('says so when the storage is full, and takes it back when there is room', a
   await button(page, 'Add 500 kcal to calories').click();
   await button(page, 'Save check-in').click();
   await expect(page.getByRole('alert')).toContainText('Not saved: storage is full');
+  // A look at another app must not bring back what was saved before.
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await page.evaluate(() => localStorage.removeItem('filler'));
   await button(page, 'Settings').click();
   await page.getByRole('switch', { name: 'Vibrate when rest ends' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
+  expect((await saved(page)).state.dayLogs.find((d) => d.date === todayISO())?.kcal).toBe(500);
 });
 
 test('opens a page with ways out when the data can’t be read, and never saves over it', async ({ page }) => {
@@ -95,9 +99,7 @@ test('two windows don’t save over each other', async ({ context }) => {
   // The second window was opened before that.
   await second.getByRole('switch', { name: 'Vibrate when rest ends' }).click();
   await expect.poll(async () => (await saved(second)).state.settings.vibrate).toBe(false);
-  const today = new Date();
-  const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  expect((await saved(second)).state.dayLogs.find((d) => d.date === date)?.kcal).toBe(500);
+  expect((await saved(second)).state.dayLogs.find((d) => d.date === todayISO())?.kcal).toBe(500);
 });
 
 test.describe('offline', () => {

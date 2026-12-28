@@ -31,8 +31,11 @@ function set(next: readonly Dialog[]): void {
   for (const listener of listeners) listener();
 }
 
-/** Asks, and resolves with the value of the button that was pressed. Questions wait for each other. */
-export function ask<T>(title: string, message: string | undefined, options: DialogOption<T>[], dismiss: T): Promise<T> {
+/**
+ * Asks, and resolves with the value of the button that was pressed. Questions wait for each other.
+ * `signal` takes back a question that no longer matters: it goes away, answered with `dismiss`.
+ */
+export function ask<T>(title: string, message: string | undefined, options: DialogOption<T>[], dismiss: T, signal?: AbortSignal): Promise<T> {
   return new Promise((resolve) => {
     const id = ++lastId;
     const answer = (value: unknown) => {
@@ -41,6 +44,7 @@ export function ask<T>(title: string, message: string | undefined, options: Dial
       resolve(value as T);
     };
     set([...open, { id, title, message, options, dismiss, answer }]);
+    signal?.addEventListener('abort', () => answer(dismiss));
   });
 }
 
