@@ -2,7 +2,7 @@
 
 This is the Court-Ready polish plan (first written 9 Nov 2026), revised on 11 Nov 2026 for a broader direction: the app becomes **Hybrid**, one place for sport and gym training in the same weekly plan. The file keeps its name so existing links still work.
 
-**Status on 28 Dec 2026.** Phases 0 to 10 are live in Hybrid (phase 7 since 24 Dec, phases 8, 9 and 10 since 28 Dec). Phase 11 (plan suggestions) was dropped by the owner on 28 Dec; nothing of it was built.
+**Finished on 28 Dec 2026.** Phases 0 to 10 are live in Hybrid. Phase 11 (plan suggestions) was dropped before anything was built, and phase 12 was never scheduled. Work goes on in [plan.md](plan.md). This file stays as it is, because the code and the new plan refer to its phases and sections; section 11 (keeping your data safe) still applies.
 
 Design reference: [Court-Ready Monochrome canvas](https://claude.ai/artifact/2C6G8CAQJLNT8wrDwTv3LU) with eight screens. The new screens (plan list, week view, week editor, sport session) are drawn there at the start of their phase and agreed before they are built.
 

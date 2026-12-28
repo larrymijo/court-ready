@@ -1,0 +1,160 @@
+# Hybrid plan 2: polish
+
+The plan in use since 28 Dec 2026. The first roadmap ([polish-plan.md](polish-plan.md)) is finished: phases 0 to 10 are live and phase 11 was dropped. That file stays as it is, because the code refers to its rules by phase and section.
+
+**Status on 28 Dec 2026.** Step 1 is being built. Step 2 is drawn next and waits for the owner's approval. Step 3 waits for a decision.
+
+## What you asked for and where it lands
+
+| You asked for | Step |
+|---|---|
+| Fix what the audit of 28 Dec found | 1, and 2 (add a past workout), 3 (more room for data), 5 (photos) |
+| A notification and a vibration when the rest is over while the app isn't on screen, and a widget on the locked iPhone | 3 |
+| A better exercise search | 1 |
+| Add exercises to a workout that has started | 1 |
+| An idle workout: ask after 1 hour, finish by itself after 3 | 1 |
+| See the whole workout while logging, and a better looking timer | 2 |
+| Warm-up sets before heavy lifts, scaled to the weight | 2 |
+| Simpler screens with less text | 4 |
+
+## The steps at a glance
+
+| Step | What you get | Size | Needs | Changes saved data |
+|---|---|---|---|---|
+| 1. Safe and correct | Your data is protected, advice is right, search finds things, workouts can be added to and corrected | Large | | No |
+| 2. The workout on one page | Every exercise and set in one list, a new timer, warm-up sets built in, past workouts | Large | Drawings approved | Yes, a little |
+| 3. The rest timer on the lock screen | An iPhone app with a countdown on the locked phone, a notification and a vibration | Large | Your decision, an Apple developer account | No, it moves with a backup |
+| 4. Simpler screens | Fewer words and one clear action on every screen | Medium | 2 | No |
+| 5. Photos | A photo loop for the exercises you do | Medium | | No |
+
+One step is released at a time, each tried on the beta copy first.
+
+## Step 1. Safe and correct
+
+No new screens, so nothing had to be drawn.
+
+**Your data**
+- When a save fails, the app says so on every screen and offers a backup. Before, it said nothing.
+- When saved data can't be read, or a screen breaks, you get a page that can save a copy of your data, go back to the last copy and try again. Before, the screen stayed black.
+- A damaged record is repaired when the app opens, so it can't break other screens.
+- Import, "Delete all data" and going back to a copy keep a copy of what was there before.
+- The backup reminder comes after 7 days instead of 14.
+- The browser is asked to protect the app's storage. Two open tabs no longer overwrite each other.
+- Questions have buttons that say what they do ("Discard Upper A") instead of the browser's OK and Cancel.
+
+**While you train**
+- "Add exercise" is on every page of a workout.
+- One hour without a set: the app asks whether to finish. Three hours: it finishes the workout by itself, at the time of your last set. A workout without a single set is removed. Sport sessions are left alone, because a match has no sets to tell by.
+- A weight that is far from last time is asked about before it is saved.
+- A set of a finished workout can be changed or deleted. Records are worked out again.
+
+**Search**
+- The best match comes first: "biceps curl" shows the dumbbell curl. Plurals, short forms (RDL, OHP, DB), other names (skullcrusher, military press) and typing errors work.
+- What you do often and what is in your plan comes before the rest when two match equally well.
+
+**Advice**
+- The same exercise with another rep range in another workout is judged by its own range.
+- One missed week no longer lowers the weight. Three weeks without the lift does.
+- More weight only after every planned set reached the top of the range. Lighter weeks don't count for that.
+- "Next time" at the end of a workout is what the app will really ask for, lighter weeks included.
+- Food advice needs three weigh-ins a week, and says to eat less only after three flat weeks, as the guide does.
+
+**Under the hood**
+- A browser test opens every screen, logs a workout and reloads, before anything is published.
+- An unused animation library is gone (a quarter of the code) and the safe security updates are in.
+- Screen readers hear whether something is selected, ticked or open.
+- Settings shows which build the phone runs.
+
+Done when: every point has a test, and the audit's experiments (full storage, unreadable data, damaged record, wrong import, a typed 220 kg) end well.
+
+## Step 2. The workout on one page
+
+Drawn on the canvas, row "Plan 2 · the workout on one page". Proposed rules, to approve with the drawings:
+
+- **One list.** Every exercise with all its sets. The exercise you are doing is open, finished ones fold to one line, the next ones show their sets. Tap any of them to open it.
+- **One tap to log.** The button at the bottom logs the next set as planned, as now.
+- **Add exercise** is the last line of the list, always. Move, swap and remove are in the exercise's menu.
+- **The timer** sits above the button, so the list stays in view. A white field empties as the time passes. Tap it for the full screen, which works the same way and can be read from the floor. At zero it turns white and shows the next set.
+- **Warm-up sets** stand before the first heavy lift of a muscle, already filled in, and follow the working weight when you change it. The heavier the lift, the more steps:
+
+| Working weight | Warm-up sets |
+|---|---|
+| Barbell, up to 40 kg | bar × 10 |
+| Barbell, up to 60 kg | bar × 10 · 70% × 5 |
+| Barbell, up to 100 kg | bar × 10 · 50% × 6 · 70% × 4 · 85% × 2 |
+| Barbell, over 100 kg | bar × 10 · 40% × 6 · 60% × 4 · 75% × 3 · 90% × 1 |
+| Dumbbells, machines, cables | 50% × 10 · 70% × 5 · 85% × 2 |
+| The next heavy lift for another muscle | 60% × 6 · 80% × 3 |
+
+- Weights are rounded to what the equipment has. Warm-up sets never count as hard sets. "Skip warm-up" removes them.
+- **A past workout** can be added with its date, in the same list, without a timer. It is marked as added later, which is the change to saved data.
+- **A finished workout** opens in the same list to correct it: exercises and sets can be added too.
+
+Done when: you can train a whole session, supersets and an added exercise included, without leaving the page.
+
+## Step 3. The rest timer on the lock screen
+
+**The decision.** A web app on an iPhone can't do this by itself. iOS stops it when it isn't on screen, and it has no scheduled notifications, no vibration and nothing on the lock screen. There are two ways:
+
+| | A. An iPhone app (recommended) | B. The web app with a small server |
+|---|---|---|
+| Countdown on the lock screen and in the Dynamic Island | Yes | No |
+| Notification when the rest is over | Yes, made on the phone | Yes, sent over the internet |
+| Vibration on the locked phone | Yes, as the iPhone is set | Yes, as the iPhone is set |
+| Works without internet in the gym | Yes | No |
+| Nothing leaves your phone | Stays true | The server learns when you rest |
+| Room for your data | Plenty | About 5 MB, as now |
+| Cost | Apple Developer Program, about $99 a year | Free or nearly |
+
+The app is the same code. It is built in Expo's cloud from a Windows PC, no Mac needed, and needs iOS 16.4 or later. The web app stays for Android and computers. Your data moves over once with a backup.
+
+Work for A: a build profile for the iPhone in `eas.json`; the countdown with `expo-widgets`; the notification with `expo-notifications`, planned when a rest starts and taken back when it is skipped; haptics with `expo-haptics`; a guided move of the data; a trial next to the web app before you switch.
+
+Done when: with the phone locked in your pocket, the rest counts down on the lock screen and the phone vibrates at zero, in airplane mode too.
+
+## Step 4. Simpler screens
+
+Words you see before scrolling, measured with a year of made-up training:
+
+| Screen | Now | Aim |
+|---|---|---|
+| Exercise page | 134 | 60 |
+| Progress, Overview | 125 | 60 |
+| Settings | 122 | 60 |
+| Plan page | 114 | 60 |
+| Progress, Body | 112 | 60 |
+| Plan | 104 | 60 |
+| Today | 103 | 50 |
+| Progress, Lifts | 96 | 60 |
+
+Rules:
+1. One main action per screen, in thumb reach.
+2. No sentence that repeats what the screen already shows.
+3. Help only where a number can't be understood without it, behind an (i) or in the guide.
+4. What is rarely used goes into a menu or further down.
+5. The same thing has the same name everywhere.
+
+Each screen is drawn before and after, in two batches: Today, Plan and the exercise page first; Progress, Settings and the rest second.
+
+Done when: every screen is at or under its aim, and nothing you use has become harder to find.
+
+## Step 5. Photos
+
+Three of the 28 exercises in Court-Ready have a photo loop, and 16 of all 145. Photos need to show the right technique and have a licence that allows reuse. The order: Court-Ready first, then the two other examples, then what you train most.
+
+Done when: every exercise in the plans you use has a loop, or a note why there is no good one.
+
+## Later, not scheduled
+
+- Steps, weight and sleep from Apple Health, and sport sessions from a watch. Possible once there is an iPhone app.
+- Help when a lift is stuck for weeks.
+- Sharing a plan as a file or link. Light theme. Photos for your own exercises.
+- The bigger update of Expo (SDK 58), which clears the rest of the security warnings.
+
+## How the work runs
+
+- New screens are drawn on the [design canvas](https://claude.ai/artifact/2C6G8CAQJLNT8wrDwTv3LU) and agreed before they are built.
+- Every step passes `npm run lint`, `npm run typecheck`, `npm test` and `npm run test:browser`, and a check against [design.md](design.md) at 390 × 844.
+- A step goes to `beta` first, then to `main` after you have trained with it. Neither is pushed without your OK.
+- Export a backup before a release. Afterwards the CI and Pages runs are checked and the published app is opened.
+- A change to the shape of saved data follows section 11 of the [first roadmap](polish-plan.md): a tested upgrade, old fields kept for a release, a rehearsal on the beta copy. The names listed there never change.

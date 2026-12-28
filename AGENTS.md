@@ -42,7 +42,7 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## This project: shipping and saved data
 
-- The plan is `docs/polish-plan.md` and the design system is `docs/design.md`. Read both before changing screens.
+- The plan is `docs/plan.md` and the design system is `docs/design.md`. Read both before changing screens. `docs/polish-plan.md` is the finished first roadmap: its rules (how things count, section 11 on saved data) still apply where the code refers to them.
 - `main` is the app the owner trains with. A push to `main` runs CI and then the Pages workflow, and the result is live on their phone. A push to `beta` publishes the beta copy at `/court-ready/beta/`, which keeps its own saved data. Build a new phase on `beta` first, and never push either branch without the owner's explicit OK.
 - The owner's training history exists only in the app's storage on their phone. Any change to the shape of saved data needs a step in `src/store/migrations.ts`, a raised `DATA_VERSION`, and a test in `src/store/__tests__/migrations.test.ts`.
 - The app's visible name is Hybrid; "Court-Ready" is the name of its example plan. These names must never change, because the owner's saved data hangs on them: the web address path `/court-ready/`, the storage keys `court-ready` and `court-ready-beta`, the backup marker `app: 'court-ready'`, the offline cache name prefixes, the app ids `com.larrymijo.courtready`, the Expo slug and link scheme, and the repository name.
