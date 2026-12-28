@@ -34,6 +34,17 @@ function keepPageInPlace(): void {
   document.addEventListener('focusout', () => setTimeout(reset, 50));
 }
 
+/** Dragging the page puts the keyboard away, as in an app. A drag inside the field itself doesn't. */
+function hideKeyboardOnDrag(): void {
+  let from = 0;
+  document.addEventListener('touchstart', (e) => { from = e.touches[0]?.clientY ?? 0; }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    const field = document.activeElement;
+    if (!(field instanceof HTMLElement) || !field.matches('input, textarea') || field.contains(e.target as Node)) return;
+    if (Math.abs((e.touches[0]?.clientY ?? from) - from) > 12) field.blur();
+  }, { passive: true });
+}
+
 /** Makes the web build behave like an app under your thumb. Call once at startup. */
 export function applyWebPolish(): void {
   if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
@@ -42,4 +53,5 @@ export function applyWebPolish(): void {
   style.textContent = CSS;
   document.head.appendChild(style);
   keepPageInPlace();
+  hideKeyboardOnDrag();
 }

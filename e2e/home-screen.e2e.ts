@@ -58,8 +58,9 @@ for (const [name, icon] of Object.entries(ICONS)) {
       await page.goto('settings');
       const field = page.getByRole('textbox', { name: /Paste a backup/ });
       await field.focus();
-      // The keyboard moves the page as far as the app is taller than its layout.
+      // The keyboard moves the page, here as far as the app is taller than its layout. It stays there.
       await page.evaluate(() => scrollTo(0, 40));
+      await page.waitForTimeout(200);
       expect(await page.evaluate(() => scrollY)).toBe(Math.min(40, icon.screen - icon.laidOut));
       await field.blur();
       await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);

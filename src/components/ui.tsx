@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@/components/Icon';
 import { useHoldToRepeat } from '@/components/useHoldToRepeat';
 import { pressedState } from '@/lib/a11y';
+import { DISMISS_KEYBOARD } from '@/lib/keyboard';
 import { C, R, S, SIZE, T, TONE, type ToneName } from '@/theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -95,7 +96,7 @@ export function Screen({
       contentContainerStyle={[pad, contentStyle]}
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag">
+      keyboardDismissMode={DISMISS_KEYBOARD}>
       {children}
     </ScrollView>
   );

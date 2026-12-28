@@ -10,6 +10,7 @@ import { EXERCISES } from '@/data/exercises';
 import { browse, exerciseCategory, ownBoost, recentExercises } from '@/lib/browseExercises';
 import { EQUIPMENT, exerciseLabel, MUSCLE_GROUPS } from '@/lib/exerciseCatalog';
 import { getMovementPair } from '@/lib/exerciseMedia';
+import { DISMISS_KEYBOARD } from '@/lib/keyboard';
 import { planExerciseIds } from '@/lib/planView';
 import { buildSearchIndex } from '@/lib/searchExercises';
 import type { Suggestion } from '@/lib/suggest';
@@ -103,7 +104,7 @@ export function ExerciseList({ header, tabBottomPad, bottomPad = S.xl, pick, rec
         extraData={selectedIds}
         stickySectionHeadersEnabled={false}
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
+        keyboardDismissMode={DISMISS_KEYBOARD}
         automaticallyAdjustKeyboardInsets
         ListHeaderComponent={
           <View style={styles.header}>

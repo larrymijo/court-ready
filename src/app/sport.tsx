@@ -13,6 +13,7 @@ import { Button, Card, Tag, Txt } from '@/components/ui';
 import { checklist } from '@/data/checklists';
 import { sportDef } from '@/data/sports';
 import { formatElapsed, plural } from '@/lib/format';
+import { DISMISS_KEYBOARD } from '@/lib/keyboard';
 import { confirm, notify, successFeedback } from '@/lib/platform';
 import {
   clockHHMM,
@@ -110,7 +111,7 @@ function Body({ children }: { children: ReactNode }) {
       contentContainerStyle={styles.body}
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag">
+      keyboardDismissMode={DISMISS_KEYBOARD}>
       {children}
     </ScrollView>
   );

@@ -37,7 +37,7 @@ The body map has six greys, from no sets to the muscle trained most: `#232323`, 
 
 **Shape and spacing:** screen gutter 20. Card padding 16 (hero card 20). Radius 24 hero card, 20 card, 16 primary button, 14 control, 12 small button, pill for chips. No shadows, no borders on cards.
 
-**The top of the screen:** a screen leaves the safe-area inset free and nothing else; the app makes that inset right for an iPhone's home screen (`src/lib/homeScreen.ts`). An icon added since version 1.1.1 starts below a solid status bar. An older one is drawn behind it: a black strip covers the status bar, and 28 more points stay free, because iOS 26 blurs them. Nothing may cover that strip, a full-screen white timer included.
+**The top of the screen:** a screen leaves the safe-area inset free and nothing else; the app makes that inset right for an iPhone's home screen (`src/lib/homeScreen.ts`). An icon added since version 1.1.1 starts below a solid status bar. An older one is drawn behind it: a black strip covers the status bar, and 30 more points stay free, because iOS 26 blurs them. Nothing may cover that strip, a full-screen white timer included.
 
 **Touch:** every target at least 44 px. Primary button 56 px tall, pinned to the bottom with the safe-area inset. Stepper buttons 44 px. The web app ignores `hitSlop`, so the area that takes the tap must itself measure 44 px.
 

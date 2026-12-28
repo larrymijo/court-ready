@@ -15,6 +15,7 @@ import { useExercisePlan } from '@/components/workout/useExercisePlan';
 import { currentWeekGaps } from '@/components/workout/useSuggestions';
 import { ask } from '@/lib/dialog';
 import { formatElapsed, formatKg, formatSet, plural, setLabels } from '@/lib/format';
+import { DISMISS_KEYBOARD } from '@/lib/keyboard';
 import { confirm, successFeedback, tapFeedback } from '@/lib/platform';
 import { pressOnce } from '@/lib/pressOnce';
 import { goalNote } from '@/lib/progression';
@@ -291,7 +292,7 @@ export default function WorkoutScreen() {
         contentContainerStyle={{ paddingTop: S.gutter, paddingHorizontal: S.gutter, paddingBottom: S.xl }}
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag">
+        keyboardDismissMode={DISMISS_KEYBOARD}>
         {we && plan ? (
           <ExercisePage
             // A swapped exercise starts with its menus and notes closed, like any other.

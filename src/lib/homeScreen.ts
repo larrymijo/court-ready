@@ -10,7 +10,7 @@ export const STRIP = 12;
  * below it (measured on an iPhone with a 59 point status bar). With this much room the text of every
  * screen starts below that, because a title bar or a page has a few points of its own above it.
  */
-export const BLUR = 28;
+export const BLUR = 30;
 
 export interface HomeScreen {
   /** Opened from an iPhone's home screen, not in a browser. */

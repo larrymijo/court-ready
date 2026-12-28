@@ -192,3 +192,21 @@ test.describe('the search', () => {
     await expect(first).toHaveAccessibleName(/^Sissy squat hold/);
   });
 });
+
+test.describe('the keyboard', () => {
+  test('stays when the page scrolls to the field, and goes when the page is dragged', async ({ page }) => {
+    await install(page, data);
+    await page.goto('settings');
+    // Low on the page: tapping it scrolls it into view.
+    const field = page.getByRole('textbox', { name: /Paste a backup/ });
+    await field.tap();
+    await page.waitForTimeout(300);
+    await expect(field).toBeFocused();
+    const touch = await page.context().newCDPSession(page);
+    const at = (y: number) => [{ x: 200, y }];
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(120) });
+    for (const y of [130, 150, 180]) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(y) });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(field).not.toBeFocused();
+  });
+});
