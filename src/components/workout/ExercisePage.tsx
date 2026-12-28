@@ -34,6 +34,7 @@ export function ExercisePage({
   log,
   onLog,
   onStop,
+  onAdd,
 }: {
   we: WorkoutExercise;
   index: number;
@@ -48,6 +49,8 @@ export function ExercisePage({
   onLog: () => void;
   /** The pain rating has just stopped the exercise. */
   onStop: () => void;
+  /** Opens the list to add exercises to the workout. */
+  onAdd: () => void;
 }) {
   const { ex, last, targets, planned, warmups } = plan;
   const ctx = useSuggestContext(workout);
@@ -120,6 +123,7 @@ export function ExercisePage({
     { label: painOpen ? 'Hide pain rating' : 'Rate pain (0–10)', icon: 'medkit-outline', onPress: () => setPainOpen(!painOpen) },
     { label: noteOpen ? 'Hide note' : 'Add a note', icon: 'create-outline', onPress: () => setNoteOpen(!noteOpen) },
     { label: 'Add set', icon: 'add', onPress: () => addSet(we.id) },
+    { label: 'Add another exercise', icon: 'barbell-outline', onPress: onAdd },
     {
       label: 'Remove exercise',
       icon: 'trash-outline',
@@ -331,6 +335,8 @@ export function ExercisePage({
           <Ionicons name="chevron-forward" size={18} color={C.textFaint} />
         </Pressable>
       ) : null}
+
+      <Button variant="ghost" icon="add" title="Add exercise" onPress={onAdd} style={{ alignSelf: 'center' }} />
 
       <Sheet visible={menu} title={ex.name} actions={actions} onClose={() => setMenu(false)} />
       <Sheet

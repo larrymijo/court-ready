@@ -13,17 +13,18 @@ import { RestBar, RestFullScreen, type UpNext } from '@/components/workout/RestT
 import { StartPage } from '@/components/workout/StartPage';
 import { useExercisePlan } from '@/components/workout/useExercisePlan';
 import { currentWeekGaps } from '@/components/workout/useSuggestions';
-import { checklist } from '@/data/checklists';
-import { formatElapsed, formatSet, plural, setLabels } from '@/lib/format';
+import { ask } from '@/lib/dialog';
+import { formatElapsed, formatKg, formatSet, plural, setLabels } from '@/lib/format';
 import { confirm, successFeedback, tapFeedback } from '@/lib/platform';
 import { pressOnce } from '@/lib/pressOnce';
 import { goalNote } from '@/lib/progression';
+import { isWorkingSet } from '@/lib/stats';
 import { restClock } from '@/lib/rest';
 import { armSound } from '@/lib/sound';
 import { useNow } from '@/lib/useNow';
 import type { WeekGaps } from '@/lib/weekGaps';
-import { currentSet, hasSetsLeft, isStopped, nextExercise, resumeAt, supersetOf } from '@/lib/workoutFlow';
-import { cooldownOf, planWorkoutOf, warmupKindOf } from '@/lib/workoutPlan';
+import { currentSet, hasSetsLeft, isStopped, isUnusualWeight, nextExercise, resumeAt, supersetOf } from '@/lib/workoutFlow';
+import { cooldownOf, planWorkoutOf, warmupKindOf, warmupMark } from '@/lib/workoutPlan';
 import { useExerciseLookup } from '@/store/useExerciseLookup';
 import { useStore } from '@/store/useStore';
 import { C, S, T } from '@/theme';
@@ -141,9 +142,9 @@ export default function WorkoutScreen() {
    * through it (left out for a workout without one).
    */
   const save = (cooldownDone: boolean | undefined) => {
-    const warm = warmupKind ? checklist(warmupKind) : undefined;
+    const warm = warmupMark(plans, active, warmupChecked);
     const id = finishWorkout({
-      ...(warm ? { warmupDone: warm.steps.every((_, i) => warmupChecked.includes(i)) } : {}),
+      ...(warm === undefined ? {} : { warmupDone: warm }),
       ...(cooldownDone !== undefined ? { cooldownDone } : {}),
     });
     if (id) {
@@ -176,8 +177,18 @@ export default function WorkoutScreen() {
   const needsWeight = !!plan && plan.ex.tracking === 'weight_reps' && plan.ex.equipment !== 'bodyweight' && planned?.weight == null;
   const missing = !planned ? null : needsWeight ? 'Enter the weight' : !planned.reps ? 'Enter the reps' : null;
 
-  const onLog = () => {
+  const onAdd = () => router.push('/exercises?pick=1');
+
+  const onLog = async () => {
     if (!we || !plan || !current || !planned || missing) return;
+    // A slip of the finger would become a record and next time's goal: 220 kg instead of 22.
+    const lifted = [...(plan.last?.sets ?? []), ...we.sets.filter(isWorkingSet)].map((s) => s.weight ?? 0);
+    const usual = lifted.length ? Math.max(...lifted) : null;
+    if (isUnusualWeight(planned.weight, usual, plan.ex.increment, current.type === 'warmup')) {
+      const text = `${formatKg(planned.weight!)} kg`;
+      const sure = await ask(`${text}?`, `You usually lift about ${formatKg(usual!)} kg.`, [{ label: `Log ${text}`, value: true }, { label: 'Change it', value: false, kind: 'main' }], false);
+      if (!sure) return;
+    }
     if (settings.restTimer && settings.restSound) armSound();
     tapFeedback();
     const seconds = completeSet(we.id, current.id, planned);
@@ -215,7 +226,7 @@ export default function WorkoutScreen() {
   const main = !we
     ? firstOpen
       ? { title: `${atEnd ? 'Next' : doneSets > 0 ? 'Continue' : 'Start'}: ${nameOf(firstOpen)}`, onPress: () => goTo(firstOpen.id) }
-      : sets.length > 0 ? finish : { title: 'Add exercise', onPress: () => router.push('/exercises?pick=1') }
+      : sets.length > 0 ? finish : { title: 'Add exercise', onPress: onAdd }
     : log && !stopped
       ? { ...log, onPress: onLog }
       : upcoming !== null ? { title: `Next: ${nameOf(exercises[upcoming])}`, onPress: () => goTo(exercises[upcoming].id) } : finish;
@@ -295,16 +306,17 @@ export default function WorkoutScreen() {
             log={log}
             onLog={() => pressOnce(onLog)}
             onStop={() => scroll.current?.scrollTo({ y: 0, animated: true })}
+            onAdd={onAdd}
           />
         ) : atEnd ? (
-          <EndPage workout={active} gaps={gaps} />
+          <EndPage workout={active} gaps={gaps} onAdd={onAdd} />
         ) : (
           <StartPage
             workout={active}
             warmupKind={warmupKind}
             shortOnTime={gym?.shortOnTime}
             onOpen={goTo}
-            onAdd={() => router.push('/exercises?pick=1')}
+            onAdd={onAdd}
             onDiscard={onDiscard}
           />
         )}

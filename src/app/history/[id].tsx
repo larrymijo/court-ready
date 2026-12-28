@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { CorrectSetSheet } from '@/components/history/CorrectSetSheet';
 import { SportSessionView } from '@/components/history/SportSessionView';
 import { ItemBadge } from '@/components/ItemBadge';
 import { BOTTOM_BAR_SPACE, BottomBar, Button, Card, Divider, Row, Screen, SectionTitle, StatTile, Tag, Txt } from '@/components/ui';
@@ -37,7 +39,10 @@ export default function WorkoutDetailScreen() {
   const deleteWorkout = useStore((s) => s.deleteWorkout);
   const plans = useStore((s) => s.plans);
   const workouts = useStore((s) => s.workouts);
+  const correctSet = useStore((s) => s.correctSet);
   const lookup = useExerciseLookup();
+  const [editing, setEditing] = useState(false);
+  const [chosen, setChosen] = useState<{ exercise: string; set: string } | null>(null);
   if (!workout) {
     return (
       <Screen edgesTop={false}>
@@ -68,6 +73,16 @@ export default function WorkoutDetailScreen() {
       deleteWorkout(workout.id);
       router.back();
     }
+  };
+
+  const chosenExercise = workout.exercises.find((e) => e.id === chosen?.exercise);
+  const chosenSet = chosenExercise?.sets.find((s) => s.id === chosen?.set);
+  const onDeleteSet = async () => {
+    if (!chosen) return;
+    setChosen(null);
+    // A workout needs a set: taking out the last one is deleting the workout.
+    if (workout.exercises.length === 1 && workout.exercises[0].sets.length === 1) return onDelete();
+    correctSet(workout.id, chosen.exercise, chosen.set, null);
   };
 
   return (
@@ -144,7 +159,10 @@ export default function WorkoutDetailScreen() {
           </>
         ) : null}
 
-        <SectionTitle title="Exercises" />
+        <SectionTitle
+          title={editing ? 'Tap a set to change it' : 'Exercises'}
+          right={<Button variant="ghost" title={editing ? 'Done' : 'Correct a set'} onPress={() => setEditing(!editing)} style={styles.edit} />}
+        />
         {workout.exercises.map((e) => {
           const ex = lookup.get(e.exerciseId);
           const labels = setLabels(e.sets);
@@ -163,17 +181,34 @@ export default function WorkoutDetailScreen() {
                 <Ionicons name="chevron-forward" size={18} color={C.textFaint} />
               </Pressable>
               <Divider />
-              <View style={{ gap: S.sm }}>
-                {e.sets.map((s, i) => (
-                  <Row key={s.id} gap={S.md}>
-                    <View style={styles.setBadge}>
-                      <Text style={styles.setBadgeText}>{labels[i]}</Text>
-                    </View>
-                    <Txt style={{ flex: 1 }}>{formatSet(ex, s.weight, s.reps)}</Txt>
-                    {s.restSec != null ? <Txt v="caption">rest {formatClock(s.restSec)}</Txt> : null}
-                    {s.rir != null ? <Txt v="small">RIR {s.rir}</Txt> : null}
-                  </Row>
-                ))}
+              <View style={{ gap: editing ? 0 : S.sm }}>
+                {e.sets.map((s, i) => {
+                  const row = (
+                    <>
+                      <View style={styles.setBadge}>
+                        <Text style={styles.setBadgeText}>{labels[i]}</Text>
+                      </View>
+                      <Txt style={{ flex: 1 }}>{formatSet(ex, s.weight, s.reps)}</Txt>
+                      {s.restSec != null && !editing ? <Txt v="caption">rest {formatClock(s.restSec)}</Txt> : null}
+                      {s.rir != null ? <Txt v="small">RIR {s.rir}</Txt> : null}
+                      {editing ? <Ionicons name="create-outline" size={18} color={C.text} /> : null}
+                    </>
+                  );
+                  return editing ? (
+                    <Pressable
+                      key={s.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Change ${labels[i] === 'W' ? 'warm-up set' : `set ${labels[i]}`} of ${ex.name}: ${formatSet(ex, s.weight, s.reps)}`}
+                      onPress={() => setChosen({ exercise: e.id, set: s.id })}
+                      style={({ pressed }) => [styles.setRow, pressed && { opacity: 0.6 }]}>
+                      {row}
+                    </Pressable>
+                  ) : (
+                    <Row key={s.id} gap={S.md}>
+                      {row}
+                    </Row>
+                  );
+                })}
               </View>
               {e.note ? (
                 <Txt v="small" style={{ fontStyle: 'italic' }}>
@@ -186,6 +221,20 @@ export default function WorkoutDetailScreen() {
 
         <Button title="Delete workout" variant="danger" icon="trash-outline" onPress={onDelete} />
       </Screen>
+      {chosenExercise && chosenSet ? (
+        <CorrectSetSheet
+          key={chosenSet.id}
+          ex={lookup.get(chosenExercise.exerciseId)}
+          set={chosenSet}
+          title={`${lookup.get(chosenExercise.exerciseId).name}, ${chosenSet.type === 'warmup' ? 'warm-up' : `set ${setLabels(chosenExercise.sets)[chosenExercise.sets.indexOf(chosenSet)]}`}`}
+          onSave={(correction) => {
+            correctSet(workout.id, chosenExercise.id, chosenSet.id, correction);
+            setChosen(null);
+          }}
+          onDelete={onDeleteSet}
+          onClose={() => setChosen(null)}
+        />
+      ) : null}
       {isNew ? (
         <BottomBar>
           <Button title="Done" onPress={() => router.replace('/')} />
@@ -198,6 +247,9 @@ export default function WorkoutDetailScreen() {
 const styles = StyleSheet.create({
   // Pulled into the card's padding so the tap target is 44 px without making the card taller.
   exercise: { flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 44, marginVertical: -6 },
+  // A 44 px target that doesn't make the title row taller.
+  edit: { marginVertical: -14, marginRight: -14 },
+  setRow: { flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 44 },
   setBadge: {
     width: 28,
     height: 28,

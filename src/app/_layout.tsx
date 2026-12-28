@@ -10,6 +10,7 @@ import { DialogHost } from '@/components/DialogHost';
 import { BrokenScreen, LoadFailedScreen } from '@/components/RecoveryScreen';
 import { SaveProblemBar } from '@/components/SaveProblemBar';
 import { IconButton } from '@/components/ui';
+import { IdleWorkout } from '@/components/workout/IdleWorkout';
 import { RestSignal } from '@/components/workout/RestTimer';
 import { protectStorage } from '@/lib/protectStorage';
 import { registerServiceWorker } from '@/lib/serviceWorker';
@@ -74,6 +75,7 @@ export default function RootLayout() {
       <ThemeProvider value={navTheme}>
         <StatusBar style="light" />
         <RestSignal />
+        <IdleWorkout />
         <SaveProblemBar />
         <View style={{ flex: 1 }}>
           <Stack

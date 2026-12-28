@@ -60,6 +60,12 @@ export function warmupKindOf(gym: GymWorkout | undefined): 'upper' | 'lower' | n
   return gym?.warmup === 'upper' || gym?.warmup === 'lower' ? gym.warmup : null;
 }
 
+/** Whether every step of the warm-up is ticked. Undefined for a workout without a warm-up checklist. */
+export function warmupMark(plans: readonly Plan[], workout: Workout, checked: readonly number[]): boolean | undefined {
+  const kind = warmupKindOf(planWorkoutOf(plans, workout));
+  return kind ? checklist(kind)!.steps.every((_, i) => checked.includes(i)) : undefined;
+}
+
 /**
  * The cool-down checklist a gym workout ends with: the workout's own `cooldown` if it names a
  * cool-down this app has, otherwise the one that goes with its warm-up kind ('upper' gives

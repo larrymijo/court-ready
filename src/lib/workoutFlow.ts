@@ -57,6 +57,15 @@ export function nextExercise(
   return null;
 }
 
+/**
+ * Whether a weight is probably a slip of the finger: far from what is usual for the exercise. Small
+ * differences never are, because light weights jump by a lot of percent (4 to 8 kg).
+ */
+export function isUnusualWeight(weight: number | null, usual: number | null, step: number, warmup = false): boolean {
+  if (!weight || !usual || Math.abs(weight - usual) <= Math.max(6, 3 * step)) return false;
+  return weight >= usual * 1.6 || (!warmup && weight <= usual * 0.4);
+}
+
 /** Where a workout opens: the exercise logged last if it goes on, or null for the start page. */
 export function resumeAt(exercises: readonly WorkoutExercise[]): number | null {
   let latest = -1;

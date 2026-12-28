@@ -1,5 +1,6 @@
 import { findExercise } from '@/lib/exerciseCatalog';
 import { mondayOfISO, isoFromTimestamp } from '@/lib/dates';
+import { lastSetAt } from '@/lib/idle';
 import { isNonHardKind, plannedGymWorkouts, prescribeItem } from '@/lib/plans';
 import type { ExerciseDef, GymWorkout, MuscleGroup, PhaseId, Plan, PR, PRKind, Workout, WorkoutSet } from '@/lib/types';
 
@@ -38,8 +39,15 @@ export function hardSetCount(w: Workout): number {
   }, 0);
 }
 
+/** A gym workout longer than this was left open: nobody pressed Finish. */
+export const LEFT_OPEN_MS = 4 * 60 * 60 * 1000;
+
+/** From start to finish. One that was left open runs to its last set, when that time is known. */
 export function workoutDurationMs(w: Workout, now: number = Date.now()): number {
-  return Math.max(0, (w.finishedAt ?? now) - w.startedAt);
+  const ms = Math.max(0, (w.finishedAt ?? now) - w.startedAt);
+  if (!w.finishedAt || ms <= LEFT_OPEN_MS) return ms;
+  const toLastSet = lastSetAt(w) - w.startedAt;
+  return toLastSet > 0 && toLastSet <= LEFT_OPEN_MS ? toLastSet : ms;
 }
 
 export interface BestSet {
@@ -123,6 +131,27 @@ export function detectPRs(
     }
   }
   return prs;
+}
+
+/**
+ * The history after a set of one exercise was corrected: that exercise's records in the workouts from
+ * `since` on, worked out again. Other records stay as they were found at the time.
+ */
+export function redetectPRs(
+  workouts: Workout[],
+  exerciseId: string,
+  since: number,
+  getExercise: (id: string) => ExerciseDef | undefined,
+): Workout[] {
+  return workouts.map((w) => {
+    const had = (w.prs ?? []).some((pr) => pr.exerciseId === exerciseId);
+    if (w.startedAt < since || (!had && !w.exercises.some((e) => e.exerciseId === exerciseId))) return w;
+    const found = detectPRs(w, workouts, getExercise);
+    // In the order of the workout, as they are found the first time.
+    const ids = [...new Set([...w.exercises.map((e) => e.exerciseId), ...(w.prs ?? []).map((pr) => pr.exerciseId)])];
+    const prs = ids.flatMap((id) => (id === exerciseId ? found : (w.prs ?? [])).filter((pr) => pr.exerciseId === id));
+    return { ...w, prs };
+  });
 }
 
 export interface SeriesPoint {

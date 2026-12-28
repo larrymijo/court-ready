@@ -13,7 +13,7 @@ import { findWorkout } from '@/lib/plans';
 import { exerciseTargets, lastPerformance, recentSessions } from '@/lib/progression';
 import { closeRest, readRestByExercise, rememberRest, type RestState } from '@/lib/rest';
 import { buildSportRecord, insertNewestFirst, minutesBetween, type SportPlanLink } from '@/lib/sportSession';
-import { detectPRs } from '@/lib/stats';
+import { detectPRs, redetectPRs } from '@/lib/stats';
 import type {
   ActiveSport,
   BodyEntry,
@@ -112,9 +112,10 @@ interface State {
   discardWorkout: () => void;
   /**
    * Saves the workout in progress with its ticked sets; null (nothing changes) without one. The
-   * warm-up and cool-down marks are written when given. History stays newest first.
+   * warm-up and cool-down marks are written when given. It ends now, or at `finishedAt` when it was left
+   * open. History stays newest first.
    */
-  finishWorkout: (opts?: { warmupDone?: boolean; cooldownDone?: boolean }) => string | null;
+  finishWorkout: (opts?: { warmupDone?: boolean; cooldownDone?: boolean; finishedAt?: number }) => string | null;
   renameWorkout: (name: string) => void;
 
   addExercise: (exerciseId: string) => void;
@@ -190,6 +191,12 @@ interface State {
 
   /** Removes a finished gym workout or sport session from history. */
   deleteWorkout: (id: string) => void;
+  /**
+   * Corrects a set of a finished workout, or deletes it (null). An exercise without sets goes too; the
+   * last set of a workout stays, because a workout needs one. Records are worked out again, here and in
+   * every later workout with the exercise.
+   */
+  correctSet: (workoutId: string, workoutExerciseId: string, setId: string, patch: SetCorrection | null) => void;
   /** Changes one day of the daily check-in: null clears a value, what isn't mentioned stays. */
   logDay: (date: string, patch: DayPatch) => void;
   deleteDay: (date: string) => void;
@@ -230,6 +237,9 @@ interface State {
   restoreSafetyCopy: () => Promise<RestoreResult>;
   resetAll: () => void;
 }
+
+/** What can be corrected about a set that was logged. */
+export type SetCorrection = Pick<WorkoutSet, 'weight' | 'reps' | 'rir'>;
 
 export type RestoreResult = { ok: true; workouts: number } | { ok: false; error: string };
 
@@ -474,7 +484,7 @@ export const useStore = create<State>()(
           .map((e) => ({ ...e, sets: e.sets.filter((s) => s.done && (s.reps ?? 0) > 0) }))
           .filter((e) => e.sets.length > 0);
         if (exercises.length === 0) return null;
-        const finished: Workout = { ...active, exercises, finishedAt: Date.now() };
+        const finished: Workout = { ...active, exercises, finishedAt: Math.max(active.startedAt, opts?.finishedAt ?? Date.now()) };
         if (typeof opts?.warmupDone === 'boolean') finished.warmupDone = opts.warmupDone;
         if (typeof opts?.cooldownDone === 'boolean') finished.cooldownDone = opts.cooldownDone;
         finished.prs = detectPRs(finished, workouts, (id) => findExercise(id, customExercises));
@@ -826,6 +836,20 @@ export const useStore = create<State>()(
       clearRest: () => set({ active: closeRest(get().active, get().rest, Date.now()), rest: null }),
 
       deleteWorkout: (id) => set({ workouts: get().workouts.filter((w) => w.id !== id) }),
+
+      correctSet: (workoutId, workoutExerciseId, setId, patch) => {
+        const { workouts, customExercises } = get();
+        const workout = workouts.find((w) => w.id === workoutId);
+        const from = workout?.exercises.find((e) => e.id === workoutExerciseId);
+        if (!workout || !from?.sets.some((s) => s.id === setId)) return;
+        // What was logged has reps: without them it would count as not done.
+        if (patch && !((patch.reps ?? 0) > 0)) return;
+        const sets = patch ? from.sets.map((s) => (s.id === setId ? { ...s, ...patch } : s)) : from.sets.filter((s) => s.id !== setId);
+        const exercises = workout.exercises.flatMap((e) => (e !== from ? [e] : sets.length ? [{ ...e, sets }] : []));
+        if (exercises.length === 0) return;
+        const corrected = workouts.map((w) => (w === workout ? { ...w, exercises } : w));
+        set({ workouts: redetectPRs(corrected, from.exerciseId, workout.startedAt, (id) => findExercise(id, customExercises)) });
+      },
 
       logDay: (date, patch) => {
         if (isISODate(date)) set({ dayLogs: withDay(get().dayLogs, date, patch) });

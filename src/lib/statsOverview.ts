@@ -2,14 +2,12 @@
 import { listWithAnd } from '@/lib/format';
 import { recordKind } from '@/lib/plans';
 import { dayText, inRange, sessionDay, type DayRange } from '@/lib/statsPeriod';
-import { hardSetCount, isWorkingSet, workoutDurationMs, workoutVolume } from '@/lib/stats';
+import { hardSetCount, isWorkingSet, LEFT_OPEN_MS, workoutDurationMs, workoutVolume } from '@/lib/stats';
 import { recordCount, type LiftHistory, type LiftTrend } from '@/lib/statsLifts';
 import type { MuscleStat } from '@/lib/statsMuscles';
 import type { TrainingWeek } from '@/lib/statsWeeks';
 import type { Plan, Workout } from '@/lib/types';
 
-/** A gym workout longer than this was left open: nobody pressed Finish. */
-const LEFT_OPEN_MIN = 4 * 60;
 /** A longer rest than this wasn't one: you were called away. */
 const MAX_REST_SEC = 10 * 60;
 
@@ -19,11 +17,8 @@ const MAX_REST_SEC = 10 * 60;
  */
 export function trainingMinutes(w: Workout): number | null {
   if (recordKind(w) === 'sport') return w.minutes ?? 0;
-  const minutes = workoutDurationMs(w) / 60_000;
-  if (minutes <= LEFT_OPEN_MIN) return minutes;
-  const last = Math.max(...w.exercises.flatMap((e) => e.sets.map((s) => s.doneAt ?? 0)), 0);
-  const toLast = (last - w.startedAt) / 60_000;
-  return toLast > 0 && toLast <= LEFT_OPEN_MIN ? toLast : null;
+  const ms = workoutDurationMs(w);
+  return ms <= LEFT_OPEN_MS ? ms / 60_000 : null;
 }
 
 export interface PeriodTotals {

@@ -11,7 +11,7 @@ import { useStore } from '@/store/useStore';
 import { C, S } from '@/theme';
 
 /** After the last set of a workout: what to add for the muscles that end the week below plan. */
-export function EndPage({ workout, gaps }: { workout: Workout; gaps: WeekGaps }) {
+export function EndPage({ workout, gaps, onAdd }: { workout: Workout; gaps: WeekGaps; onAdd: () => void }) {
   // An exercise stopped for pain keeps the sets that were not done.
   const stopped = workout.exercises.some((e) => isStopped(e) && currentSet(e));
   return (
@@ -28,6 +28,7 @@ export function EndPage({ workout, gaps }: { workout: Workout; gaps: WeekGaps })
       {gaps.additions.map((a) => (
         <AdditionCard key={a.ex.id} addition={a} workout={workout} />
       ))}
+      <Button variant="ghost" icon="add" title="Add another exercise" onPress={onAdd} style={{ alignSelf: 'center' }} />
     </View>
   );
 }
