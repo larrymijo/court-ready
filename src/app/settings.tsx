@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Card, Divider, Row, Screen, SectionTitle, ToggleRow, Txt, fieldStyle } from '@/components/ui';
 import { canPickBackupFile, pickBackupFile } from '@/lib/backup';
@@ -11,6 +12,7 @@ import { dayLogSummaryLine, planSummaryLine, sportSummaryLine, summarizeData, su
 import { todayISO } from '@/lib/dates';
 import { exportBackup } from '@/lib/exportBackup';
 import { formatDataSize, formatDateLong, plural } from '@/lib/format';
+import { homeScreen, STRIP } from '@/lib/homeScreen';
 import { confirm, notify } from '@/lib/platform';
 import { useNow } from '@/lib/useNow';
 import { dropSafetyCopy, readSafetyCopy, SAFETY_COPY_DAYS, savedDataLength, type CopyReason, type SafetyCopy } from '@/store/safetyCopy';
@@ -28,7 +30,7 @@ const COPY_FROM: Record<CopyReason, string> = {
 };
 const ICON_STEPS = [
   'Here: Export backup, and note the data summary at the top of Your data.',
-  'In Safari, open the app’s address, then Share → Add to Home Screen.',
+  'In Safari, open the app’s address. If it offers a new version, tap Reload. Then Share → Add to Home Screen.',
   'Open the new icon. If your workouts aren’t there, go to Settings → Import backup file.',
   'Check that the summary matches. Then delete the old icon and use only the new one: two icons can keep two separate copies of your data.',
 ];
@@ -57,6 +59,9 @@ export default function SettingsScreen() {
   const activePlanId = useStore((s) => s.activePlanId);
   const planState = useStore((s) => s.planState);
   const summary = useMemo(() => summarizeData(workouts, dayLogs), [workouts, dayLogs]);
+  // An icon from before the app sat below the status bar: only then there is room for one at the top.
+  const insets = useSafeAreaInsets();
+  const oldIcon = homeScreen().open && insets.top > STRIP;
   const [iconOpen, setIconOpen] = useState(false);
   const [importText, setImportText] = useState('');
   const [savedBytes, setSavedBytes] = useState<number | null>(null);
@@ -265,27 +270,26 @@ export default function SettingsScreen() {
         <Button variant="danger" icon="trash-outline" title="Delete all data" onPress={onReset} />
       </Card>
 
-      {Platform.OS === 'web' ? (
+      {oldIcon ? (
         <>
           <SectionTitle title="Home-screen icon" />
           <Card>
             <Txt v="small">
-              iPhone sets an icon’s name and picture when it is added, so the current icon keeps its old name and picture
-              until it is added again. Inside, the app says Hybrid either way.
+              This icon is from an older version, and iPhone blurs the top of the app with it. Adding the icon again fixes
+              that.
             </Txt>
             <Button
               variant="secondary"
               icon="phone-portrait-outline"
               iconRight={iconOpen ? 'chevron-up' : 'chevron-down'}
-              title={iconOpen ? 'Hide the steps' : 'Get the Hybrid icon'}
+              title={iconOpen ? 'Hide the steps' : 'Add the icon again'}
               onPress={() => setIconOpen((v) => !v)}
             />
             {iconOpen ? (
               <>
                 <Divider />
                 <Txt v="small" color={C.text}>
-                  An icon added again can start with empty data, so the move goes through a backup. The new icon is named{' '}
-                  {IS_BETA ? 'Hybrid Beta' : 'Hybrid'} (now {IS_BETA ? 'CR Beta' : 'Court-Ready'}).
+                  A new icon can start with empty data, so the move goes through a backup.
                 </Txt>
                 {ICON_STEPS.map((step, i) => (
                   <Row key={step} gap={S.sm} style={{ alignItems: 'flex-start' }}>

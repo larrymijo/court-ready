@@ -20,6 +20,20 @@ input, textarea, [contenteditable="true"] {
 }
 `;
 
+/**
+ * Only the lists inside the app scroll, never the page itself. An iPhone moves the page up to show the
+ * field you type in, and doesn't always put it back: then the top of the app is cut off.
+ */
+function keepPageInPlace(): void {
+  const reset = () => {
+    const typing = document.activeElement?.matches('input, textarea') ?? false;
+    const zoomed = (window.visualViewport?.scale ?? 1) !== 1;
+    if (!typing && !zoomed && window.scrollY !== 0) window.scrollTo(0, 0);
+  };
+  window.addEventListener('scroll', reset);
+  document.addEventListener('focusout', () => setTimeout(reset, 50));
+}
+
 /** Makes the web build behave like an app under your thumb. Call once at startup. */
 export function applyWebPolish(): void {
   if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
@@ -27,4 +41,5 @@ export function applyWebPolish(): void {
   style.id = STYLE_ID;
   style.textContent = CSS;
   document.head.appendChild(style);
+  keepPageInPlace();
 }

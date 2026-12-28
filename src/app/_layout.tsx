@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { Platform, Text, View } from 'react-native';
 
 import { DialogHost } from '@/components/DialogHost';
+import { HomeScreenInsets } from '@/components/HomeScreenInsets';
 import { BrokenScreen, LoadFailedScreen } from '@/components/RecoveryScreen';
 import { SaveProblemBar } from '@/components/SaveProblemBar';
 import { IconButton } from '@/components/ui';
@@ -76,60 +77,67 @@ export default function RootLayout() {
     if (hydrated) void dropOldSafetyCopy();
   }, [hydrated]);
 
-  if (!hydrated) return loadFailed ? <LoadFailedScreen /> : null;
+  if (!hydrated) {
+    return loadFailed ? (
+      <HomeScreenInsets>
+        <LoadFailedScreen />
+      </HomeScreenInsets>
+    ) : null;
+  }
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <ThemeProvider value={navTheme}>
-        <StatusBar style="light" />
-        <RestSignal />
-        <IdleWorkout />
-        <SaveProblemBar />
-        <View style={{ flex: 1 }}>
-          <Stack
-            screenOptions={{
-              headerStyle: { backgroundColor: C.bg },
-              headerTintColor: C.text,
-              headerTitleStyle: { fontSize: T.button.fontSize, fontWeight: T.button.fontWeight },
-              headerTitleAlign: 'center',
-              headerShadowVisible: false,
-              headerBackButtonDisplayMode: 'minimal',
-              // The phone apps keep their own system back button.
-              headerLeft: Platform.OS === 'web' ? WebBackButton : undefined,
-              ...(Platform.OS === 'web' ? { headerTitle: WebTitle } : {}),
-              contentStyle: { backgroundColor: C.bg },
-            }}>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="workout" options={{ headerShown: false, gestureEnabled: false }} />
-            <Stack.Screen name="sport" options={{ headerShown: false, gestureEnabled: false }} />
-            <Stack.Screen name="log-sport" options={{ title: 'Log a past session' }} />
-            <Stack.Screen name="check-in" options={{ headerShown: false }} />
-            <Stack.Screen name="meals" options={{ title: 'Your meals' }} />
-            <Stack.Screen name="routine/[id]" options={{ title: '' }} />
-            <Stack.Screen name="plans/index" options={{ title: 'Plans' }} />
-            <Stack.Screen name="plans/[id]/index" options={{ title: 'Plan' }} />
-            <Stack.Screen name="plans/[id]/[workoutId]" options={{ title: '' }} />
-            <Stack.Screen name="plans/new" options={{ title: 'New plan' }} />
-            <Stack.Screen name="plans/editor/week" options={{ title: 'Draft plan' }} />
-            <Stack.Screen name="plans/editor/options" options={{ title: 'Plan options' }} />
-            <Stack.Screen name="plans/editor/day" options={{ title: 'Day' }} />
-            <Stack.Screen name="plans/editor/copy-day" options={{ title: 'Copy day' }} />
-            <Stack.Screen name="plans/editor/add-session" options={{ title: 'Add session' }} />
-            <Stack.Screen name="plans/editor/gym" options={{ title: 'Workout' }} />
-            <Stack.Screen name="plans/editor/exercise" options={{ title: 'Exercise' }} />
-            <Stack.Screen name="plans/editor/sport" options={{ title: 'Sport' }} />
-            <Stack.Screen name="plans/editor/saved" options={{ title: 'Saved' }} />
-            <Stack.Screen name="exercise/new" options={{ title: '' }} />
-            <Stack.Screen name="exercise/[id]" options={{ title: '' }} />
-            <Stack.Screen name="history/index" options={{ title: 'History' }} />
-            <Stack.Screen name="history/[id]" options={{ title: '' }} />
-            <Stack.Screen name="guide/[slug]" options={{ title: '' }} />
-            <Stack.Screen name="exercises" options={{ title: 'Exercises' }} />
-            <Stack.Screen name="settings" options={{ title: 'Settings' }} />
-          </Stack>
-        </View>
-        <DialogHost />
-      </ThemeProvider>
-    </View>
+    <HomeScreenInsets>
+      <View style={{ flex: 1, backgroundColor: C.bg }}>
+        <ThemeProvider value={navTheme}>
+          <StatusBar style="light" />
+          <RestSignal />
+          <IdleWorkout />
+          <SaveProblemBar>
+            <Stack
+              screenOptions={{
+                headerStyle: { backgroundColor: C.bg },
+                headerTintColor: C.text,
+                headerTitleStyle: { fontSize: T.button.fontSize, fontWeight: T.button.fontWeight },
+                headerTitleAlign: 'center',
+                headerShadowVisible: false,
+                headerBackButtonDisplayMode: 'minimal',
+                // The phone apps keep their own system back button.
+                headerLeft: Platform.OS === 'web' ? WebBackButton : undefined,
+                ...(Platform.OS === 'web' ? { headerTitle: WebTitle } : {}),
+                contentStyle: { backgroundColor: C.bg },
+              }}>
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="workout" options={{ headerShown: false, gestureEnabled: false }} />
+              <Stack.Screen name="sport" options={{ headerShown: false, gestureEnabled: false }} />
+              <Stack.Screen name="log-sport" options={{ title: 'Log a past session' }} />
+              <Stack.Screen name="check-in" options={{ headerShown: false }} />
+              <Stack.Screen name="meals" options={{ title: 'Your meals' }} />
+              <Stack.Screen name="routine/[id]" options={{ title: '' }} />
+              <Stack.Screen name="plans/index" options={{ title: 'Plans' }} />
+              <Stack.Screen name="plans/[id]/index" options={{ title: 'Plan' }} />
+              <Stack.Screen name="plans/[id]/[workoutId]" options={{ title: '' }} />
+              <Stack.Screen name="plans/new" options={{ title: 'New plan' }} />
+              <Stack.Screen name="plans/editor/week" options={{ title: 'Draft plan' }} />
+              <Stack.Screen name="plans/editor/options" options={{ title: 'Plan options' }} />
+              <Stack.Screen name="plans/editor/day" options={{ title: 'Day' }} />
+              <Stack.Screen name="plans/editor/copy-day" options={{ title: 'Copy day' }} />
+              <Stack.Screen name="plans/editor/add-session" options={{ title: 'Add session' }} />
+              <Stack.Screen name="plans/editor/gym" options={{ title: 'Workout' }} />
+              <Stack.Screen name="plans/editor/exercise" options={{ title: 'Exercise' }} />
+              <Stack.Screen name="plans/editor/sport" options={{ title: 'Sport' }} />
+              <Stack.Screen name="plans/editor/saved" options={{ title: 'Saved' }} />
+              <Stack.Screen name="exercise/new" options={{ title: '' }} />
+              <Stack.Screen name="exercise/[id]" options={{ title: '' }} />
+              <Stack.Screen name="history/index" options={{ title: 'History' }} />
+              <Stack.Screen name="history/[id]" options={{ title: '' }} />
+              <Stack.Screen name="guide/[slug]" options={{ title: '' }} />
+              <Stack.Screen name="exercises" options={{ title: 'Exercises' }} />
+              <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+            </Stack>
+          </SaveProblemBar>
+          <DialogHost />
+        </ThemeProvider>
+      </View>
+    </HomeScreenInsets>
   );
 }

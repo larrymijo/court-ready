@@ -1,7 +1,7 @@
 // Turns the output of `npx expo export --platform web` into an installable, offline-capable web
 // app for GitHub Pages:
 //   1. index.html gets the tags iOS/Android need for "Add to Home Screen" (full screen, icon,
-//      status bar, notch-safe viewport).
+//      status bar, notch-safe viewport), and what an iPhone's home-screen app needs to fill the screen.
 //   2. sw.js precaches the app shell, then downloads exercise photos in the background.
 //   3. 404.html is a copy of index.html, so deep links like /<repo>/routine/lower work on Pages.
 //   4. The page and sw.js both carry the build's id, so an app left open can tell when a newer
@@ -46,6 +46,31 @@ function listFiles(dir) {
 }
 
 // 1. Home-screen tags.
+//
+// An iPhone reads the status bar style once, when the icon is added. "black" starts the app below a
+// solid status bar. It used to be "black-translucent", which draws the app behind the status bar. Since
+// iOS 26.1 that goes wrong twice: iOS blurs the top of the app, and lays the app out one status bar too
+// short, which leaves an empty band at the bottom. Icons added before keep that style until they are
+// added again, so the rules below work for both:
+//   - The app is as tall as the screen says it is: a short layout gets the height of the status bar back.
+//     Windows over the app (sheets, questions) are placed by the short layout, so they get it too.
+//   - A black strip stays on top. In an old icon it covers the status bar, so nothing runs behind the
+//     clock. In a new one it is a thin line, there because iOS doesn't blur a page that has a solid,
+//     fixed, full-width box at its top edge.
+// The room that screens leave at the top is in src/lib/homeScreen.ts.
+const HOME_SCREEN_CSS = `
+      #status-strip { display: none; }
+      .home-screen #status-strip {
+        display: block; position: fixed; top: 0; left: 0; width: 100%; z-index: 10000;
+        height: max(12px, env(safe-area-inset-top)); background-color: #000000;
+      }
+      @supports (height: 100dvh) {
+        .home-screen { --app-height: min(max(100vh, 100lvh), calc(100dvh + env(safe-area-inset-top))); }
+        .home-screen, .home-screen body { height: var(--app-height); }
+        .home-screen body > div:not(#root):not(#status-strip) > div, .home-screen [aria-modal="true"] {
+          bottom: auto; height: var(--app-height);
+        }
+      }`;
 const indexPath = join(dist, 'index.html');
 let html = readFileSync(indexPath, 'utf8');
 const viewport =
@@ -64,12 +89,16 @@ const tags = [
   '<meta name="theme-color" content="#000000" />',
   '<meta name="mobile-web-app-capable" content="yes" />',
   '<meta name="apple-mobile-web-app-capable" content="yes" />',
-  '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />',
+  '<meta name="apple-mobile-web-app-status-bar-style" content="black" />',
   `<meta name="apple-mobile-web-app-title" content="${homeScreenName}" />`,
   '<style>html, body { background-color: #000000; overscroll-behavior: none; }</style>',
+  // Before the page is drawn, so nothing jumps. Only Safari on iPhone and iPad knows navigator.standalone.
+  "<script>if (navigator.standalone) document.documentElement.classList.add('home-screen')</script>",
+  `<style id="home-screen">${HOME_SCREEN_CSS}\n    </style>`,
 ];
 if (!html.includes('rel="manifest"')) {
   html = html.replace('</head>', `\n    ${tags.join('\n    ')}\n  </head>`);
+  html = html.replace(/<body[^>]*>/, (body) => `${body}\n    <div id="status-strip" aria-hidden="true"></div>`);
 }
 // The icon links, the one Expo wrote for the favicon included, point at the fingerprinted addresses.
 html = html.replace(
