@@ -2,7 +2,7 @@
 
 This is the Court-Ready polish plan (first written 9 Nov 2026), revised on 11 Nov 2026 for a broader direction: the app becomes **Hybrid**, one place for sport and gym training in the same weekly plan. The file keeps its name so existing links still work.
 
-**Status on 28 Dec 2026.** Phases 0 to 10 are live in Hybrid (phase 7 since 24 Dec, phases 8, 9 and 10 since 28 Dec). Phase 11 is drawn on the canvas and waits for the owner's approval; nothing of it is built.
+**Status on 28 Dec 2026.** Phases 0 to 10 are live in Hybrid (phase 7 since 24 Dec, phases 8, 9 and 10 since 28 Dec). Phase 11 (plan suggestions) was dropped by the owner on 28 Dec; nothing of it was built.
 
 Design reference: [Court-Ready Monochrome canvas](https://claude.ai/artifact/2C6G8CAQJLNT8wrDwTv3LU) with eight screens. The new screens (plan list, week view, week editor, sport session) are drawn there at the start of their phase and agreed before they are built.
 
@@ -29,7 +29,7 @@ Design reference: [Court-Ready Monochrome canvas](https://claude.ai/artifact/2C6
 | 5. Daily check-in | 8. Daily check-in | Unchanged; live in the main app since 28 Dec |
 | 6. Stats | 9. Stats | Adds sports; live in the main app since 28 Dec |
 | 7. Smarter suggestions | 10. Exercise suggestions | Unchanged; live in the main app since 28 Dec |
-| | 11. Plan suggestions | New |
+| | 11. Plan suggestions | New; dropped on 28 Dec |
 | 8. Later | 12. Later | Adds items |
 
 ## 1. Scope
@@ -272,7 +272,7 @@ Notes on both:
 | 8. Daily check-in | Weight, sleep, calories, protein and steps in one sheet | Medium | 1 | Yes |
 | 9. Stats | Body map, muscle balance, lift trends, body trends, sports | Large | 3, 4, 7, 8 | No |
 | 10. Exercise suggestions | Ranked swaps and additions for muscles below plan | Small | 5, 9 | No |
-| 11. Plan suggestions | A plan finder and hints, kept apart from the plan system | Medium | 3, 4, 6 in use for a few weeks, and 9 | A little |
+| 11. Plan suggestions (dropped) | A plan finder and hints, kept apart from the plan system | Medium | 3, 4, 6 in use for a few weeks, and 9 | A little |
 | 12. Later | Health sync, sharing plans, light theme and more | | | |
 
 One phase is released at a time, each tried on the beta copy first. The library comes after plans and sports so that exercise data is not changed by two phases at once. The workout flow (7) and the check-in (8) do not depend on plans or sports and can move earlier if you want them sooner.
@@ -540,7 +540,9 @@ Needs: phases 5 and 9.
 
 Done when: every suggestion says why it is suggested, and a pain rating of 4+ offers lower-stress options first.
 
-### Phase 11. Plan suggestions (new, drawn 28 Dec, not approved yet)
+### Phase 11. Plan suggestions (dropped 28 Dec)
+
+Dropped by the owner before anything was built. The description and the drawings stay for the record.
 
 You get: help choosing or shaping a plan. It starts only after plans, the editor and sports have worked reliably for a few weeks, and it stays separate from them.
 
