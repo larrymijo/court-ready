@@ -2,7 +2,7 @@
 
 The plan in use since 28 Dec 2026. The first roadmap ([polish-plan.md](polish-plan.md)) is finished: phases 0 to 10 are live and phase 11 was dropped. That file stays as it is, because the code refers to its rules by phase and section.
 
-**Status on 28 Dec 2026.** Step 1 is being built. Step 2 is drawn next and waits for the owner's approval. Step 3 waits for a decision.
+**Status on 28 Dec 2026.** Step 1 is built and tested (version 1.1.0) and waits for the owner's OK to go to the beta copy. Step 2 is drawn and waits for approval. Step 3 waits for a decision.
 
 ## What you asked for and where it lands
 
@@ -43,14 +43,15 @@ No new screens, so nothing had to be drawn.
 - Questions have buttons that say what they do ("Discard Upper A") instead of the browser's OK and Cancel.
 
 **While you train**
-- "Add exercise" is on every page of a workout.
+- "Add exercise" is in the header of a workout, on every page, and in each exercise's menu.
 - One hour without a set: the app asks whether to finish. Three hours: it finishes the workout by itself, at the time of your last set. A workout without a single set is removed. Sport sessions are left alone, because a match has no sets to tell by.
 - A weight that is far from last time is asked about before it is saved.
 - A set of a finished workout can be changed or deleted. Records are worked out again.
 
 **Search**
 - The best match comes first: "biceps curl" shows the dumbbell curl. Plurals, short forms (RDL, OHP, DB), other names (skullcrusher, military press) and typing errors work.
-- What you do often and what is in your plan comes before the rest when two match equally well.
+- What is in your plan and what you did before comes first when two match equally well.
+- What the search doesn't find can be created from there, with the name filled in.
 
 **Advice**
 - The same exercise with another rep range in another workout is judged by its own range.
@@ -61,7 +62,7 @@ No new screens, so nothing had to be drawn.
 
 **Under the hood**
 - A browser test opens every screen, logs a workout and reloads, before anything is published.
-- An unused animation library is gone (a quarter of the code) and the safe security updates are in.
+- Two unused libraries are gone, a third of the code, and the safe security updates are in: 31 warnings down to 16, none critical.
 - Screen readers hear whether something is selected, ticked or open.
 - Settings shows which build the phone runs.
 
@@ -71,11 +72,13 @@ Done when: every point has a test, and the audit's experiments (full storage, un
 
 Drawn on the canvas, row "Plan 2 · the workout on one page". Proposed rules, to approve with the drawings:
 
-- **One list.** Every exercise with all its sets. The exercise you are doing is open, finished ones fold to one line, the next ones show their sets. Tap any of them to open it.
-- **One tap to log.** The button at the bottom logs the next set as planned, as now.
-- **Add exercise** is the last line of the list, always. Move, swap and remove are in the exercise's menu.
-- **The timer** sits above the button, so the list stays in view. A white field empties as the time passes. Tap it for the full screen, which works the same way and can be read from the floor. At zero it turns white and shows the next set.
-- **Warm-up sets** stand before the first heavy lift of a muscle, already filled in, and follow the working weight when you change it. The heavier the lift, the more steps:
+- **One list.** Every exercise with all its sets. The exercise you are doing is open, finished ones fold to one line, the next ones show their sets. Tap any of them to open it. A superset opens as one, and its sets alternate.
+- **One tap to log.** The button at the bottom logs the next set as planned, as now. The circle of any set does too.
+- **The warm-up checklist** is the first line and **the cool-down** the last. After the last set, the short additions for muscles below plan stand there too.
+- **Add exercise** is at the end of the list, always. Swap, add a set, move and remove are in the exercise's menu, with pain and notes.
+- **An empty workout** opens with the search and what you do often. One tap adds an exercise, with its sets and weight filled in.
+- **The timer** takes the button's place while you rest, so the list stays in view. A white field empties as the time passes. Tap it for the full screen, which works the same way and can be read from the floor. At zero it turns white, says "Go" and shows the next set.
+- **Warm-up sets** stand in one row above the first set, already filled in, and follow the working weight when you change it. They come before the first heavy lift of a muscle. The heavier the lift, the more steps:
 
 | Working weight | Warm-up sets |
 |---|---|
@@ -86,7 +89,7 @@ Drawn on the canvas, row "Plan 2 · the workout on one page". Proposed rules, to
 | Dumbbells, machines, cables | 50% × 10 · 70% × 5 · 85% × 2 |
 | The next heavy lift for another muscle | 60% × 6 · 80% × 3 |
 
-- Weights are rounded to what the equipment has. Warm-up sets never count as hard sets. "Skip warm-up" removes them.
+- Weights are rounded to what the equipment has. The rest after a warm-up set is one minute. Warm-up sets never count as hard sets. "Skip" removes them.
 - **A past workout** can be added with its date, in the same list, without a timer. It is marked as added later, which is the change to saved data.
 - **A finished workout** opens in the same list to correct it: exercises and sets can be added too.
 
