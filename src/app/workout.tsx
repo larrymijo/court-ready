@@ -263,8 +263,9 @@ export default function WorkoutScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <View style={[styles.header, { paddingTop: insets.top + 2 }]}>
-        <View style={styles.headerSide}>
+        <View style={[styles.headerSide, { flexDirection: 'row' }]}>
           <IconButton plain icon="chevron-down" size={24} label="Minimise workout" onPress={() => router.back()} />
+          <IconButton plain icon="add" size={26} label="Add exercise" onPress={onAdd} />
         </View>
         <Pressable
           accessibilityRole="button"
@@ -309,7 +310,7 @@ export default function WorkoutScreen() {
             onAdd={onAdd}
           />
         ) : atEnd ? (
-          <EndPage workout={active} gaps={gaps} onAdd={onAdd} />
+          <EndPage workout={active} gaps={gaps} />
         ) : (
           <StartPage
             workout={active}

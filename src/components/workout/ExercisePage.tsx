@@ -336,8 +336,6 @@ export function ExercisePage({
         </Pressable>
       ) : null}
 
-      <Button variant="ghost" icon="add" title="Add exercise" onPress={onAdd} style={{ alignSelf: 'center' }} />
-
       <Sheet visible={menu} title={ex.name} actions={actions} onClose={() => setMenu(false)} />
       <Sheet
         visible={swapMenu}
