@@ -130,7 +130,7 @@ function WeeklyAdvice({ dayLogs, today }: { dayLogs: DayLog[]; today: string }) 
       <Txt v="label">Weekly check-in</Txt>
       <Row gap={S.md} align="flex-start">
         <Ionicons
-          name={advice.tone === 'warn' ? 'alert-circle-outline' : 'checkmark-circle-outline'}
+          name={advice.tone === 'warn' ? 'alert-circle-outline' : advice.tone === 'info' ? 'information-circle-outline' : 'checkmark-circle-outline'}
           size={22}
           color={C.text}
           style={{ marginTop: 1 }}

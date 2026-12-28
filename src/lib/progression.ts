@@ -1,3 +1,4 @@
+import { daysBetween, isoFromTimestamp } from '@/lib/dates';
 import { formatKg, plural } from '@/lib/format';
 import { isWorkingSet } from '@/lib/stats';
 import type { ExerciseDef, PhaseId, SetTarget, Workout } from '@/lib/types';
@@ -36,32 +37,53 @@ export function lastPerformance(
 export interface PastSession extends LastPerformance {
   pain: number | null;
   phase?: PhaseId;
-  /** The effort that session asked for. */
-  targetRir?: string;
+  /** What that session asked for. Missing for an exercise that was added without a goal. */
+  asked?: Pick<SetTarget, 'sets' | 'repsMin' | 'repsMax' | 'rir'>;
+  /** When the exercise was last done at all, also in another rep range. */
+  lastDone: number;
 }
 
-/** The most recent finished sessions of an exercise, newest first. */
-export function recentSessions(exerciseId: string, workouts: readonly Workout[], limit = 3): PastSession[] {
-  const out: PastSession[] = [];
+type RepRange = Pick<SetTarget, 'repsMin' | 'repsMax'>;
+const sameRange = (a: RepRange | undefined, b: RepRange) => a?.repsMin === b.repsMin && a.repsMax === b.repsMax;
+
+const DAY_MS = 86_400_000;
+/** Sessions of a rep range this much older than the latest session of the exercise say little about now. */
+const RANGE_STALE_DAYS = 42;
+
+/**
+ * The most recent finished sessions of an exercise, newest first. With a rep range only the sessions
+ * that asked for the same one: 11 reps are good work at 10–15 and too few at 12–20, so an exercise that
+ * two workouts train differently has a weight for each. Without such a session, or only old ones, all
+ * sessions count.
+ */
+export function recentSessions(exerciseId: string, workouts: readonly Workout[], range?: RepRange, limit = 4): PastSession[] {
+  const all: PastSession[] = [];
+  const same: PastSession[] = [];
   const sorted = workouts.filter((w) => w.finishedAt).sort((a, b) => b.startedAt - a.startedAt);
+  let lastDone = 0;
   for (const w of sorted) {
-    if (out.length >= limit) break;
     const entries = w.exercises.filter((e) => e.exerciseId === exerciseId);
     const sets = entries
       .flatMap((e) => e.sets.filter(isWorkingSet))
       .map((s) => ({ weight: s.weight, reps: s.reps, rir: s.rir }));
     if (sets.length === 0) continue;
+    lastDone ||= w.startedAt;
     const pains = entries.map((e) => e.pain).filter((p) => p != null);
-    out.push({
+    const asked = entries.find((e) => e.target)?.target;
+    const session: PastSession = {
       workoutId: w.id,
       date: w.startedAt,
       sets,
       pain: pains.length ? Math.max(...pains) : null,
       phase: w.phase,
-      targetRir: entries.find((e) => e.target)?.target?.rir,
-    });
+      ...(asked ? { asked } : {}),
+      lastDone,
+    };
+    if (all.length < limit) all.push(session);
+    if (range && sameRange(asked, range) && lastDone - w.startedAt <= RANGE_STALE_DAYS * DAY_MS) same.push(session);
+    if (all.length >= limit && (!range || same.length >= limit || lastDone - w.startedAt > RANGE_STALE_DAYS * DAY_MS)) break;
   }
-  return out;
+  return same.length ? same.slice(0, limit) : all;
 }
 
 /** What one set aims for. Null means the app can't know it yet. */
@@ -86,9 +108,11 @@ export interface ExerciseTargets {
   reason: string;
 }
 
-const DAY_MS = 86_400_000;
-/** A break longer than this starts lighter. */
-const BREAK_DAYS = 14;
+/**
+ * Without the exercise for this long, it starts lighter. A lift that is trained once a week and missed
+ * once is 14 days ago, and a day later still no break: two weeks away from it are 21.
+ */
+const BREAK_DAYS = 21;
 
 export function roundToStep(value: number, step: number): number {
   if (step <= 0) return value;
@@ -124,6 +148,12 @@ export function maxRir(rir: string | undefined): number | null {
 }
 
 const topWeight = (s: LastPerformance) => Math.max(...s.sets.map((x) => x.weight ?? 0));
+
+/**
+ * The fewest reps that are still fine at a weight. "3 × 10" has no range to grow in: 9 and 8 at a new
+ * weight are on the way to 10, not a reason to go back down.
+ */
+const fewest = ({ repsMin, repsMax }: RepRange) => (repsMin === repsMax ? Math.ceil(repsMin * 0.8) : repsMin);
 
 /** A weight as the app writes it for this exercise: "22 kg", "+5 kg", "BW". */
 export function loadText(ex: ExerciseDef, weight: number | null): string {
@@ -161,7 +191,8 @@ export function exerciseTargets(
   const goals = (weight: number | null, reps: (i: number) => number): SetGoal[] =>
     Array.from({ length: target.sets }, (_, i) => ({ weight, reps: reps(i) }));
 
-  const last = recent[0];
+  // A lighter week is easy on purpose, with half the sets: it says nothing about what comes next.
+  const last = recent.find((s) => s.phase !== 'deload') ?? recent[0];
   if (!last || last.sets.length === 0) {
     return {
       kind: 'start',
@@ -190,7 +221,7 @@ export function exerciseTargets(
     return { kind: 'repeat', weight: keep, sets: goals(keep, lastReps), reason: 'Match last time.' };
   }
 
-  const pain = last.pain ?? 0;
+  const pain = recent[0].pain ?? 0;
   if (pain >= 4) {
     const weight = keep === null ? null : stepDown(ex, keep);
     return {
@@ -201,8 +232,9 @@ export function exerciseTargets(
     };
   }
 
-  const days = (opts.now - last.date) / DAY_MS;
-  if (weighted && keep !== null && days > BREAK_DAYS) {
+  // Calendar days: at what time of the day it was done makes no difference.
+  const days = daysBetween(isoFromTimestamp(last.lastDone), isoFromTimestamp(opts.now));
+  if (weighted && keep !== null && days >= BREAK_DAYS) {
     const weight = lighter(ex, keep);
     return {
       kind: 'return',
@@ -214,8 +246,10 @@ export function exerciseTargets(
     };
   }
 
+  // One good set of three is no reason to go up.
+  const complete = last.sets.length >= (last.asked?.sets ?? 1);
   if (!weighted) {
-    if (!target.repsLabel && last.sets.every((s) => (s.reps ?? 0) >= repsMax)) {
+    if (!target.repsLabel && complete && last.sets.every((s) => (s.reps ?? 0) >= repsMax)) {
       return {
         kind: 'harder',
         weight: null,
@@ -232,11 +266,12 @@ export function exerciseTargets(
     };
   }
 
-  const allTop = last.sets.every((s) => (s.weight ?? 0) === top && (s.reps ?? 0) >= repsMax);
+  const allTop = complete && last.sets.every((s) => (s.weight ?? 0) === top && (s.reps ?? 0) >= repsMax);
   // Clearly too easy: at least 3 reps left on every set, and with the effort that was asked for
   // every set would have reached the top of the range.
-  const asked = maxRir(last.targetRir ?? target.rir);
+  const asked = maxRir(last.asked?.rir ?? target.rir);
   const tooEasy =
+    complete &&
     asked !== null &&
     last.phase !== 'deload' &&
     last.sets.every(
@@ -258,9 +293,9 @@ export function exerciseTargets(
     };
   }
 
-  // Lighter weeks are easy on purpose, so they say nothing about a weight being too heavy.
   const hard = recent.filter((s) => s.phase !== 'deload').slice(0, 2);
-  const under = (s: PastSession) => s.sets.filter((x) => (x.reps ?? 0) < repsMin).length * 2 > s.sets.length;
+  // By what that session asked for, which may have been another range.
+  const under = (s: PastSession) => s.sets.filter((x) => (x.reps ?? 0) < fewest(s.asked ?? target)).length * 2 > s.sets.length;
   if (keep !== null && hard.length === 2 && hard.every(under) && topWeight(hard[1]) <= topWeight(hard[0])) {
     const weight = stepDown(ex, keep);
     if (weight < keep) {

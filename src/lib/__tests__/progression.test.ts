@@ -87,7 +87,7 @@ describe('exerciseTargets', () => {
     const flyTarget = { sets: 2, repsMin: 10, repsMax: 15, rir: '1' };
     expect(targetsAfter([{ days: 7, sets: [[15, 15], [15, 15]] }], { ex: fly, target: flyTarget }).weight).toBe(17.5);
     const custom = { ...incline, id: 'custom_plates', increment: 0.1 };
-    expect(targetsAfter([{ days: 7, sets: [[7.25, 10]] }], { ex: custom }).weight).toBe(7.35);
+    expect(targetsAfter([{ days: 7, sets: [[7.25, 10], [7.25, 10], [7.25, 10]] }], { ex: custom }).weight).toBe(7.35);
   });
 
   it('gives every planned set a goal when last time had fewer', () => {
@@ -121,11 +121,13 @@ describe('exerciseTargets', () => {
     expect(targetsAfter([{ days: 3, sets: low, patch: { phase: 'deload' } }, { days: 7, sets: low }]).kind).toBe('repeat');
   });
 
-  it('starts about 10% lighter after more than two weeks', () => {
+  it('starts about 10% lighter after three weeks, not after one missed session', () => {
     const sets: Past['sets'] = [[100, 10], [100, 10], [100, 10]];
     const press = getExercise('legpress');
-    expect(targetsAfter([{ days: 14, sets }], { ex: press }).kind).toBe('increase');
-    expect(targetsAfter([{ days: 15, sets }], { ex: press })).toMatchObject({ kind: 'return', weight: 90 });
+    for (const days of [14, 15, 20]) expect(targetsAfter([{ days, sets }], { ex: press }).kind).toBe('increase');
+    expect(targetsAfter([{ days: 21, sets }], { ex: press })).toMatchObject({
+      kind: 'return', weight: 90, reason: '3 weeks since last time: start a little lighter.',
+    });
     expect(targetsAfter([{ days: 21, sets: [[22, 8], [22, 8]] }]).weight).toBe(20);
     // One step down from 4 kg would be half the weight.
     const small = targetsAfter([{ days: 21, sets: [[4, 8]] }]);
@@ -161,7 +163,7 @@ describe('exerciseTargets', () => {
 
   it('puts weight on a belt for bodyweight lifts', () => {
     const pullup = getExercise('pullup');
-    const t = targetsAfter([{ days: 7, sets: [[0, 10], [0, 10]] }], { ex: pullup });
+    const t = targetsAfter([{ days: 7, sets: [[0, 10], [0, 10], [0, 10]] }], { ex: pullup });
     expect(t).toMatchObject({ kind: 'increase', weight: pullup.increment });
     expect(t.reason).toContain('on a belt');
     expect(targetsAfter([{ days: 7, sets: [[0, 8], [0, 7]] }], { ex: pullup }).weight).toBeNull();
@@ -171,6 +173,79 @@ describe('exerciseTargets', () => {
     const t = targetsAfter([]);
     expect(t).toMatchObject({ kind: 'start', weight: null });
     expect(t.sets).toEqual([{ weight: null, reps: 6 }, { weight: null, reps: 6 }, { weight: null, reps: 6 }]);
+  });
+});
+
+describe('what raised or lowered the weight for the wrong reason', () => {
+  it('goes by the day, not by the hour it was done at', () => {
+    const sets: Past['sets'] = [[24, 8], [24, 8], [24, 8]];
+    for (const hours of [-9, -1, 0, 1, 9]) {
+      const t = targetsAfter([{ days: 14 + hours / 24, sets }]);
+      expect(t).toMatchObject({ kind: 'repeat', weight: 24 });
+    }
+  });
+
+  it('needs every set that was asked for before going up', () => {
+    expect(targetsAfter([{ days: 7, sets: [[24, 10]] }])).toMatchObject({ kind: 'repeat', weight: 24 });
+    expect(targetsAfter([{ days: 7, sets: [[24, 9, 3]] }]).kind).toBe('repeat');
+    expect(targetsAfter([{ days: 7, sets: [[24, 10], [24, 10], [24, 10], [24, 10]] }]).kind).toBe('increase');
+  });
+
+  it('gives a new weight time when the plan asks for one number of reps', () => {
+    const pallof = getExercise('pallof');
+    const fixed: SetTarget = { sets: 2, repsMin: 10, repsMax: 10, rir: '2' };
+    const twice = (a: number, b: number): Past[] => [{ days: 7, sets: [[12.5, a], [12.5, b]] }, { days: 14, sets: [[12.5, a], [12.5, b]] }];
+    expect(targetsAfter(twice(9, 8), { ex: pallof, target: fixed })).toMatchObject({ kind: 'repeat', weight: 12.5 });
+    expect(targetsAfter(twice(7, 6), { ex: pallof, target: fixed })).toMatchObject({ kind: 'decrease', weight: 10 });
+  });
+
+  it('goes on from the last full week after a lighter one', () => {
+    const lighter: Past = { days: 7, sets: [[24, 10], [24, 10]], patch: { phase: 'deload' } };
+    const t = targetsAfter([lighter, { days: 14, sets: [[24, 10], [24, 10], [24, 8]] }]);
+    expect(t).toMatchObject({ kind: 'repeat', weight: 24 });
+    expect(reps(t)).toEqual([10, 10, 9]);
+    expect(targetsAfter([lighter, { days: 14, sets: [[24, 10], [24, 10], [24, 10]] }])).toMatchObject({ kind: 'increase', weight: 26 });
+    // Pain counts whenever it was.
+    expect(targetsAfter([{ ...lighter, pain: 5 }, { days: 14, sets: [[24, 10], [24, 10], [24, 10]] }]).kind).toBe('decrease');
+  });
+});
+
+describe('an exercise that two workouts train in different rep ranges', () => {
+  const fly = getExercise('cablefly');
+  const upperA: SetTarget = { sets: 3, repsMin: 10, repsMax: 15, rir: '1' };
+  const bonus: SetTarget = { sets: 2, repsMin: 12, repsMax: 20, rir: '1' };
+  const did = (days: number, target: SetTarget, sets: [number, number][]): Workout => {
+    const w = workout(`d${days}`, NOW - days * DAY, fly.id, sets);
+    w.exercises[0].target = target;
+    return w;
+  };
+  const next = (target: SetTarget, workouts: Workout[]) => exerciseTargets(fly, target, recentSessions(fly.id, workouts, target), { now: NOW, progression: 'progress' });
+
+  it('does not take good work at 10–15 for a failure at 12–20', () => {
+    const workouts = [did(3, upperA, [[17.5, 11], [17.5, 11], [17.5, 11]]), did(10, upperA, [[17.5, 11], [17.5, 10], [17.5, 10]])];
+    expect(next(upperA, workouts)).toMatchObject({ kind: 'repeat', weight: 17.5 });
+    expect(next(bonus, workouts)).toMatchObject({ kind: 'repeat', weight: 17.5 });
+  });
+
+  it('keeps a weight for each, whichever was done last', () => {
+    const workouts = [
+      did(2, bonus, [[15, 13], [15, 12]]), did(4, upperA, [[20, 11], [20, 10], [20, 10]]),
+      did(9, bonus, [[15, 12], [15, 12]]), did(11, upperA, [[20, 10], [20, 10], [20, 10]]),
+    ];
+    expect(next(upperA, workouts)).toMatchObject({ kind: 'repeat', weight: 20 });
+    expect(next(bonus, workouts)).toMatchObject({ kind: 'repeat', weight: 15 });
+    expect(reps(next(bonus, workouts))).toEqual([14, 13]);
+  });
+
+  it('is no break while the exercise is done in the other workout', () => {
+    const workouts = [did(4, upperA, [[20, 11], [20, 10], [20, 10]]), did(30, bonus, [[15, 13], [15, 12]])];
+    expect(next(bonus, workouts)).toMatchObject({ kind: 'repeat', weight: 15 });
+    expect(recentSessions(fly.id, workouts, bonus)[0]).toMatchObject({ date: NOW - 30 * DAY, lastDone: NOW - 4 * DAY });
+  });
+
+  it('starts from the other range when its own is long ago', () => {
+    const workouts = [did(4, upperA, [[20, 11], [20, 11], [20, 11]]), did(60, bonus, [[12.5, 13], [12.5, 12]])];
+    expect(next(bonus, workouts).weight).toBe(20);
   });
 });
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import { EXERCISE_BY_ID } from '@/data/exercises';
 import { exercise, gym } from '@/lib/__fixtures__/training';
 import { weeklyAdvice } from '@/lib/body';
-import { daysBetween, mondayOfISO } from '@/lib/dates';
+import { addDaysISO, daysBetween, mondayOfISO } from '@/lib/dates';
 import { weightRate } from '@/lib/dayLog';
 import {
   formatChange,
@@ -15,7 +15,7 @@ import {
   setLabels,
 } from '@/lib/format';
 import { detectPRs, e1rm, exerciseBests, exerciseSeries, hardSetCount, muscleSets, weekSummary, workoutSetCount, workoutVolume } from '@/lib/stats';
-import type { Workout } from '@/lib/types';
+import type { DayLog, Workout } from '@/lib/types';
 
 const get = (id: string) => EXERCISE_BY_ID[id];
 
@@ -105,39 +105,53 @@ describe('stats', () => {
 });
 
 describe('the weekly check-in of the food plan', () => {
-  const entries = [
-    { date: '2026-10-05', weight: 80, waist: 92 },
-    { date: '2026-10-07', weight: 79.6 },
-    { date: '2026-10-12', weight: 79.2 },
-    { date: '2026-10-14', weight: 78.8, waist: 91 },
-  ];
-  /** Two weigh-ins a week apart. */
-  const two = (before: number, now: number) => [{ date: '2026-10-05', weight: before }, { date: '2026-10-12', weight: now }];
+  const TODAY = '2026-10-28';
+  /** Weigh-ins on every other morning of the last weeks: one number per week, the latest first. */
+  const weeks = (...kg: number[]): DayLog[] =>
+    kg.flatMap((weight, n) => [0, 2, 4, 6].map((d) => ({ date: addDaysISO(TODAY, -7 * n - d), weight }))).sort((a, b) => a.date.localeCompare(b.date));
+  const withWaist = (logs: DayLog[], date: string, waist: number) => logs.map((d) => (d.date === date ? { ...d, waist } : d));
 
   it('says “perfect” for a 0.5–1 kg weekly drop, with the number of the weekly rate', () => {
-    const advice = weeklyAdvice(entries, '2026-10-14');
+    const logs = weeks(79.2, 80);
+    const advice = weeklyAdvice(logs, TODAY);
     expect(advice).toMatchObject({ tone: 'ok', title: 'Down 0.8 kg in a week', detail: 'Perfect: change nothing.' });
-    expect(advice!.change).toBeCloseTo(weightRate(entries, '2026-10-14')!.kg);
+    expect(advice!.change).toBeCloseTo(weightRate(logs, TODAY)!.kg);
   });
 
-  it('flags fast loss and stalls', () => {
-    expect(weeklyAdvice(two(80, 78.5), '2026-10-12')?.tone).toBe('warn');
-    expect(weeklyAdvice(two(80, 80), '2026-10-12')).toMatchObject({ tone: 'warn', title: 'Same weight as a week ago' });
-    expect(weeklyAdvice(two(80, 80.4), '2026-10-12')?.title).toBe('Up 0.4 kg in a week');
+  it('flags a fast loss', () => {
+    expect(weeklyAdvice(weeks(78.5, 80), TODAY)).toMatchObject({ tone: 'warn', title: 'Down 1.5 kg in a week' });
   });
 
-  it('says nothing without a weigh-in in each of the last two weeks', () => {
-    expect(weeklyAdvice([{ date: '2026-10-05', weight: 80 }], '2026-10-05')).toBeNull();
-    expect(weeklyAdvice(entries, '2026-10-25')).toBeNull();
+  it('changes nothing after one flat week, or two', () => {
+    for (const logs of [weeks(80, 80), weeks(80, 80, 80), weeks(80, 80, 80.7, 81.4)]) {
+      expect(weeklyAdvice(logs, TODAY)).toMatchObject({ tone: 'info', title: 'Same weight as a week ago', detail: 'One week says little. Change nothing yet.' });
+    }
+    expect(weeklyAdvice(weeks(80.4, 80), TODAY)).toMatchObject({ tone: 'info', title: 'Up 0.4 kg in a week' });
   });
 
-  it('praises a smaller waist at the same weight, on the two-week rhythm the guide asks for', () => {
-    const steady = ['2026-10-01', '2026-10-08', '2026-10-14'].map((date) => ({ date, weight: 80 }));
-    const waist = (first: number, second: number) => [{ date: '2026-09-30', waist: first }, ...steady.slice(0, 2), { ...steady[2], waist: second }];
-    expect(weeklyAdvice(waist(92, 91), '2026-10-14')?.title).toBe('Same weight, smaller waist');
-    expect(weeklyAdvice(waist(92, 92), '2026-10-14')?.tone).toBe('warn');
+  it('says to eat less after three flat weeks, as the guide does', () => {
+    expect(weeklyAdvice(weeks(80, 80, 80, 80), TODAY)).toMatchObject({ tone: 'warn', title: 'Same weight for 3 weeks' });
+    expect(weeklyAdvice(weeks(79.9, 80, 80.2, 80.4), TODAY)).toMatchObject({ tone: 'warn', title: 'Down only 0.5 kg in 3 weeks' });
+    expect(weeklyAdvice(weeks(80.6, 80.4, 80.2, 80), TODAY)).toMatchObject({ tone: 'warn', title: 'Up 0.6 kg in 3 weeks' });
+    expect(weeklyAdvice(weeks(80, 80, 80, 80), TODAY)?.detail).toContain('cut 150 kcal');
+  });
+
+  it('does not judge a week by one or two mornings', () => {
+    const single = [{ date: addDaysISO(TODAY, -7), weight: 80 }, { date: TODAY, weight: 79 }];
+    expect(weeklyAdvice(single, TODAY)).toMatchObject({ tone: 'info', title: 'Weigh in more often' });
+    expect(weeklyAdvice([{ date: TODAY, weight: 80 }], TODAY)).toBeNull();
+    expect(weeklyAdvice(weeks(80, 80), '2026-11-20')).toBeNull();
+  });
+
+  it('praises a smaller waist at the same weight, when the tape can tell', () => {
+    const logs = weeks(80, 80, 80, 80);
+    const measured = (before: number, now: number) => weeklyAdvice(withWaist(withWaist(logs, addDaysISO(TODAY, -14), before), TODAY, now), TODAY)?.title;
+    expect(measured(92, 91)).toBe('Same weight, smaller waist');
+    expect(measured(92, 91.5)).toBe('Same weight, smaller waist');
+    expect(measured(90, 89.9)).toBe('Same weight for 3 weeks');
+    expect(measured(92, 92)).toBe('Same weight for 3 weeks');
     // A waist from long ago is no news.
-    expect(weeklyAdvice([{ date: '2026-08-01', waist: 95 }, { date: '2026-09-01', waist: 91 }, ...steady], '2026-10-14')?.tone).toBe('warn');
+    expect(weeklyAdvice([{ date: '2026-08-01', waist: 95 }, { date: '2026-09-01', waist: 91 }, ...logs], TODAY)?.title).toBe('Same weight for 3 weeks');
   });
 });
 
@@ -177,15 +191,11 @@ describe('dates and format', () => {
 
 describe('weekly check-in at the start of a week', () => {
   it('is not thrown off by one heavy morning', () => {
+    const day = (date: string, weight: number) => ({ date, weight });
     const advice = weeklyAdvice([
-      { date: '2026-09-28', weight: 80 },
-      { date: '2026-09-30', weight: 80 },
-      { date: '2026-10-02', weight: 80 },
-      { date: '2026-10-05', weight: 79.3 },
-      { date: '2026-10-07', weight: 79.3 },
-      { date: '2026-10-09', weight: 79.3 },
-      { date: '2026-10-12', weight: 79.9 },
+      day('2026-09-29', 80), day('2026-09-30', 80), day('2026-10-02', 80), day('2026-10-05', 80),
+      day('2026-10-07', 79.3), day('2026-10-09', 79.3), day('2026-10-10', 79.3), day('2026-10-12', 79.9),
     ], '2026-10-12');
-    expect(advice).toMatchObject({ tone: 'ok', title: 'Down 0.3 kg in a week' });
+    expect(advice).toMatchObject({ tone: 'ok', title: 'Down 0.6 kg in a week' });
   });
 });

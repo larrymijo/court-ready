@@ -633,7 +633,7 @@ export const ARTICLES: Article[] = [
         rows: [
           ['Down 0.5–1 kg', 'Perfect: change nothing'],
           ['Down more than 1 kg, and you feel flat in games', 'Add 150–200 kcal a day'],
-          ['Down less than 0.3 kg', 'Check steps and weigh your food, then cut 150 kcal'],
+          ['Down less than 0.3 kg a week, 3 weeks running', 'Check steps and weigh your food, then cut 150 kcal'],
           ['Same weight, but waist down', 'You’re losing fat and gaining muscle: keep going'],
         ],
         tones: ['ok', 'warn', 'warn', 'ok'],

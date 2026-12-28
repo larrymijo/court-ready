@@ -10,12 +10,12 @@ import { BOTTOM_BAR_SPACE, BottomBar, Button, Card, Divider, Row, Screen, Sectio
 import { painTone } from '@/components/workout/PainPicker';
 import { useExerciseLookup } from '@/store/useExerciseLookup';
 import { formatClock, formatDateLong, formatDuration, formatKg, formatSet, formatTime, formatVolume, plural, setLabels } from '@/lib/format';
+import { nextTime } from '@/lib/nextTime';
 import { recordKind } from '@/lib/plans';
 import { confirm } from '@/lib/platform';
-import { exerciseTargets, recentSessions, setsText } from '@/lib/progression';
 import { workoutDurationMs, workoutSetCount, workoutVolume } from '@/lib/stats';
 import type { PR } from '@/lib/types';
-import { planOfWorkout, workoutPhaseText } from '@/lib/workoutPlan';
+import { workoutPhaseText } from '@/lib/workoutPlan';
 import { useStore } from '@/store/useStore';
 import { C, S, T } from '@/theme';
 
@@ -38,6 +38,8 @@ export default function WorkoutDetailScreen() {
   const workout = useStore((s) => s.workouts.find((w) => w.id === id));
   const deleteWorkout = useStore((s) => s.deleteWorkout);
   const plans = useStore((s) => s.plans);
+  const planState = useStore((s) => s.planState);
+  const activePlanId = useStore((s) => s.activePlanId);
   const workouts = useStore((s) => s.workouts);
   const correctSet = useStore((s) => s.correctSet);
   const lookup = useExerciseLookup();
@@ -54,17 +56,16 @@ export default function WorkoutDetailScreen() {
   if (recordKind(workout) === 'sport') return <SportSessionView workout={workout} />;
 
   // Right after finishing: what each lift aims for next time, from the sets just logged.
-  const nextTime = isNew
-    ? workout.exercises.flatMap((e) => {
-        const ex = lookup.get(e.exerciseId);
-        if (!e.target || ex.kind !== 'standard') return [];
-        const targets = exerciseTargets(ex, e.target, recentSessions(e.exerciseId, workouts), {
-          now: workout.finishedAt ?? workout.startedAt,
-          progression: planOfWorkout(plans, workout)?.progression,
-        });
-        return [{ id: e.id, name: ex.name, goal: setsText(ex, targets.sets), reason: targets.reason }];
+  const next = isNew
+    ? nextTime({
+        workout,
+        workouts,
+        plan: plans.find((p) => p.id === workout.planId),
+        state: planState[workout.planId ?? ''],
+        isActive: workout.planId === activePlanId,
+        find: lookup.find,
       })
-    : [];
+    : null;
 
   const phaseTag = workoutPhaseText(plans, workout).tag;
 
@@ -144,11 +145,11 @@ export default function WorkoutDetailScreen() {
           </>
         ) : null}
 
-        {nextTime.length ? (
+        {next?.exercises.length ? (
           <>
-            <SectionTitle title="Next time" />
+            <SectionTitle title={next.phase === 'deload' ? 'Next time · lighter week' : 'Next time'} />
             <Card>
-              {nextTime.map((n) => (
+              {next.exercises.map((n) => (
                 <View key={n.id} style={{ gap: 2 }}>
                   <Txt v="h2">{n.name}</Txt>
                   <Txt>{n.goal}</Txt>

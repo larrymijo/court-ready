@@ -380,7 +380,7 @@ export interface ExerciseGoal {
 
 /** An added exercise with a goal, its weight worked out from the history like one of the plan's. */
 function goalExercise(ex: ExerciseDef, { target, restSec }: ExerciseGoal, active: Workout, plans: Plan[], workouts: Workout[]): WorkoutExercise {
-  const { weight } = exerciseTargets(ex, target, recentSessions(ex.id, workouts), {
+  const { weight } = exerciseTargets(ex, target, recentSessions(ex.id, workouts, target), {
     now: active.startedAt,
     phase: active.phase,
     progression: plans.find((p) => p.id === active.planId)?.progression,
@@ -575,7 +575,7 @@ export const useStore = create<State>()(
         if (!active || !from || !isLoggableExercise(ex)) return;
         const last = lastPerformance(exerciseId, workouts);
         const weight = from.target
-          ? exerciseTargets(ex, from.target, recentSessions(exerciseId, workouts), {
+          ? exerciseTargets(ex, from.target, recentSessions(exerciseId, workouts, from.target), {
               now: active.startedAt,
               phase: active.phase,
               progression: plans.find((p) => p.id === active.planId)?.progression,

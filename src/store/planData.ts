@@ -136,7 +136,7 @@ export function buildPlanWorkout(
     const p = prescribeItem(item, ex, workout, { phase: pos.phase, gameMode });
     if (p.skip) continue;
     // The same targets the workout screen shows for each set.
-    const { weight } = exerciseTargets(ex, p, recentSessions(item.exerciseId, opts.history), {
+    const { weight } = exerciseTargets(ex, p, recentSessions(item.exerciseId, opts.history, p), {
       now: opts.now,
       phase: pos.phase,
       progression: plan.progression,

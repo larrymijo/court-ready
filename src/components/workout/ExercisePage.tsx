@@ -52,7 +52,7 @@ export function ExercisePage({
   /** Opens the list to add exercises to the workout. */
   onAdd: () => void;
 }) {
-  const { ex, last, targets, planned, warmups } = plan;
+  const { ex, last, otherRangeSince, targets, planned, warmups } = plan;
   const ctx = useSuggestContext(workout);
   const plans = useStore((s) => s.plans);
   const remembered = useStore((s) => s.settings.restByExercise[we.exerciseId]);
@@ -224,7 +224,7 @@ export function ExercisePage({
         <View style={styles.compare}>
           <Row gap={S.md} align="flex-start">
             <View style={styles.compareSide}>
-              <Text style={styles.compareLabel}>Last time</Text>
+              <Text style={styles.compareLabel}>Last time{otherRangeSince && target ? ` at ${repsText(target)}` : ''}</Text>
               <Text style={[styles.compareText, { color: C.textMuted }]}>{last ? setsText(ex, last.sets) : '–'}</Text>
             </View>
             {todayText ? (

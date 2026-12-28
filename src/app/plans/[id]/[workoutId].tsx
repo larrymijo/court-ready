@@ -89,7 +89,7 @@ export default function WorkoutPage() {
         {workout.items.map((item, i) => {
           const ex = lookup.get(item.exerciseId);
           const p = prescribeItem(item, ex, workout, { phase: pos.phase, gameMode: gm });
-          const recent = recentSessions(item.exerciseId, workouts);
+          const recent = recentSessions(item.exerciseId, workouts, p);
           const targets = exerciseTargets(ex, p, recent, { now: openedAt, phase: pos.phase, progression: plan.progression });
           const groupHeader =
             item.group && item.group !== workout.items[i - 1]?.group ? workout.groups[item.group] : null;
