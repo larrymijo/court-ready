@@ -46,3 +46,7 @@ example
 *.apk
 *.aab
 coverage/
+
+# browser tests
+test-results/
+playwright-report/
