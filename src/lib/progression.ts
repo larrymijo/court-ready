@@ -147,6 +147,13 @@ export function maxRir(rir: string | undefined): number | null {
   return numbers ? Math.max(...numbers.map(Number)) : null;
 }
 
+/** The reps in reserve to aim for, lowest and highest: "1–2", or 0 on the last set of "1 · last set 0". Null without a number. */
+export function rirAim(rir: string | undefined, lastSet: boolean): [number, number] | null {
+  const [all, last] = (rir ?? '').split('·');
+  const numbers = ((lastSet && last?.match(/\d+/g)) || all.match(/\d+/g))?.map(Number);
+  return numbers ? [Math.min(...numbers), Math.max(...numbers)] : null;
+}
+
 const topWeight = (s: LastPerformance) => Math.max(...s.sets.map((x) => x.weight ?? 0));
 
 /**

@@ -44,6 +44,19 @@ export function ownBoost(input: {
   return boost;
 }
 
+/** The exercises done in most workouts of the last 90 days, most often first. */
+export function oftenDone(workouts: readonly Workout[], available: ReadonlyMap<string, ExerciseDef>, now: number): ExerciseDef[] {
+  const times = new Map<string, number>();
+  for (const workout of workouts) {
+    if (now - workout.startedAt > 90 * 86_400_000) break;
+    for (const id of new Set(workout.exercises.filter((e) => e.sets.some(isWorkingSet)).map((e) => e.exerciseId))) {
+      times.set(id, (times.get(id) ?? 0) + 1);
+    }
+  }
+  // As often: the one done last comes first, because the map keeps the order it met them in.
+  return [...times].sort((a, b) => b[1] - a[1]).flatMap(([id]) => available.get(id) ?? []);
+}
+
 /** History is stored newest first. An exercise appears once, after at least one logged working set. */
 export function recentExercises(workouts: readonly Workout[], available: ReadonlyMap<string, ExerciseDef>) {
   const recent = new Map<string, ExerciseDef>();

@@ -32,6 +32,27 @@ export function supersetOf(exercises: readonly Pick<WorkoutExercise, 'group'>[],
   return Array.from({ length: to - from + 1 }, (_, i) => from + i);
 }
 
+/** The exercises as they stand on the page: the partners of a superset together. */
+export function groupsOf(exercises: readonly Pick<WorkoutExercise, 'group'>[]): number[][] {
+  const groups: number[][] = [];
+  for (let i = 0; i < exercises.length; i += groups[groups.length - 1].length) groups.push(supersetOf(exercises, i));
+  return groups;
+}
+
+/** The number of each exercise on the page: "1", "2", "3a", "3b". It goes by the place, also after moving one. */
+export function exerciseNumbers(exercises: readonly Pick<WorkoutExercise, 'group'>[]): string[] {
+  return groupsOf(exercises).flatMap((group, n) => group.map((_, i) => `${n + 1}${group.length > 1 ? 'abcdefgh'[i] : ''}`));
+}
+
+/** The exercises after moving one past the one before or after it. A superset moves as a whole. */
+export function moveExercises<E extends Pick<WorkoutExercise, 'group'>>(exercises: readonly E[], index: number, by: -1 | 1): readonly E[] {
+  const groups = groupsOf(exercises);
+  const at = groups.findIndex((g) => g.includes(index));
+  if (at < 0 || !groups[at + by]) return exercises;
+  [groups[at], groups[at + by]] = [groups[at + by], groups[at]];
+  return groups.flat().map((i) => exercises[i]);
+}
+
 /**
  * The exercise to show after a set was logged on `index`. Warm-up sets stay on their exercise until
  * they are done. A superset goes round its partners. Then the next exercise with sets left, then an

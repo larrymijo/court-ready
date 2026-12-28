@@ -256,6 +256,8 @@ export interface WorkoutExercise {
   /** Pain 0–10 during this exercise (null = not rated). */
   pain: number | null;
   note: string;
+  /** The suggested warm-up sets were skipped. Only in a workout in progress. From data version 9. */
+  skipWarmup?: boolean;
 }
 
 export type PRKind = 'weight' | 'e1rm' | 'volume' | 'reps';
@@ -304,7 +306,11 @@ export interface Workout {
   pain?: number | null;
   distanceKm?: number;
   note?: string;
-  /** Entered afterwards with "Log a past session". */
+  /**
+   * Entered afterwards: a sport session with "Log a past session", from data version 9 also a gym workout
+   * with "Add a past workout". While such a workout is being entered, `startedAt` and `finishedAt` are the
+   * times it was done at, and there is no clock.
+   */
   loggedLater?: boolean;
 }
 

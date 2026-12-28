@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { getExercise } from '@/data/exercises';
-import { exerciseTargets, goalNote, lastPerformance, maxRir, recentSessions, setsText } from '@/lib/progression';
+import { exerciseTargets, goalNote, lastPerformance, maxRir, recentSessions, rirAim, setsText } from '@/lib/progression';
 import type { ExerciseDef, SetTarget, Workout } from '@/lib/types';
 
 function workout(id: string, startedAt: number, exerciseId: string, sets: [number | null, number][]): Workout {
@@ -259,4 +259,11 @@ it('goalNote compares a set with the same set last time', () => {
   expect(goalNote({ weight: 22, reps: 8 }, last)).toBe('Same as last time');
   expect(goalNote({ weight: 24, reps: 6 }, last)).toBe('2 kg more than last time');
   expect(goalNote({ weight: 22, reps: 9 }, undefined)).toBe('');
+});
+
+it('rirAim says which reps in reserve today asks for', () => {
+  expect(['1–2', '0–1', '2', '3–4'].map((rir) => rirAim(rir, false))).toEqual([[1, 2], [0, 1], [2, 2], [3, 4]]);
+  // Isolation work in the Push weeks: only the last set goes to failure.
+  expect([rirAim('1 · last set 0', false), rirAim('1 · last set 0', true)]).toEqual([[1, 1], [0, 0]]);
+  expect([rirAim('Easy', true), rirAim('Controlled', false), rirAim(undefined, false)]).toEqual([null, null, null]);
 });

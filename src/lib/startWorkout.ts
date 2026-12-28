@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
 
+import { todayISO } from '@/lib/dates';
 import { ask, type DialogOption } from '@/lib/dialog';
 import { plural } from '@/lib/format';
+import { guessPastWorkout } from '@/lib/pastWorkout';
 import type { SportId } from '@/lib/types';
 import { useStore } from '@/store/useStore';
 
@@ -53,6 +55,15 @@ export async function startEmptyWorkoutFlow(): Promise<void> {
   discardWorkout();
   startEmpty();
   router.push('/workout');
+}
+
+/** Opens a workout that was done before, to enter it afterwards. It starts with the one most likely missing. */
+export async function startPastFlow(): Promise<void> {
+  if (!(await mayReplaceActive())) return;
+  const { plans, activePlanId, workouts, startPast } = useStore.getState();
+  const plan = plans.find((p) => p.id === activePlanId) ?? plans[0];
+  const { workoutId, ...when } = guessPastWorkout(plan, workouts, todayISO());
+  if (startPast({ ...when, planId: plan.id, ...(workoutId ? { workoutId } : {}) })) router.push('/workout');
 }
 
 /**

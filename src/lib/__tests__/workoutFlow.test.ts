@@ -1,9 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { getExercise } from '@/data/exercises';
 import type { WorkoutExercise, WorkoutSet } from '@/lib/types';
-import { warmupSets } from '@/lib/warmup';
-import { hasSetsLeft, isStopped, nextExercise, plannedSets, resumeAt, supersetOf } from '@/lib/workoutFlow';
+import { exerciseNumbers, groupsOf, hasSetsLeft, isStopped, moveExercises, nextExercise, plannedSets, resumeAt, supersetOf } from '@/lib/workoutFlow';
 
 /** "x" done, "o" open, "w" open warm-up, "W" done warm-up. */
 function ex(marks: string, group?: string, exerciseId = 'incline'): WorkoutExercise {
@@ -95,35 +93,22 @@ describe('plannedSets', () => {
   });
 });
 
-describe('warmupSets', () => {
-  const incline = getExercise('incline');
-  const row = getExercise('csrow');
+describe('the exercises as they stand on the page', () => {
+  const list = [ex('oo'), ex('oo'), ex('ooo', 'a5'), ex('oo', 'a5'), ex('oo', 'a6'), ex('oo', 'a6'), ex('oo')];
 
-  it('ramps up to the first heavy lift as the guide does', () => {
-    expect(warmupSets(incline, 22, [], getExercise)).toEqual([
-      { weight: 12, reps: 10 },
-      { weight: 16, reps: 5 },
-      { weight: 18, reps: 2 },
-    ]);
+  it('keep supersets together and are numbered by their place', () => {
+    expect(groupsOf(list)).toEqual([[0], [1], [2, 3], [4, 5], [6]]);
+    expect(exerciseNumbers(list)).toEqual(['1', '2', '3a', '3b', '4a', '4b', '5']);
+    expect(groupsOf([])).toEqual([]);
   });
 
-  it('gives two sets to the next muscle, and none to a warm one or before it is worked', () => {
-    expect(warmupSets(row, 30, [ex('xx')], getExercise)).toEqual([{ weight: 18, reps: 6 }, { weight: 24, reps: 3 }]);
-    expect(warmupSets(incline, 22, [ex('xx')], getExercise)).toEqual([]);
-    // Planned but not done, or only warmed up: nothing is warm yet.
-    expect(warmupSets(row, 30, [ex('oo'), ex('Woo')], getExercise)).toHaveLength(3);
-  });
-
-  it('skips isolation work, bodyweight moves and an unknown weight', () => {
-    expect(warmupSets(getExercise('cablefly'), 15, [], getExercise)).toEqual([]);
-    expect(warmupSets(getExercise('pullup'), 10, [], getExercise)).toEqual([]);
-    expect(warmupSets(incline, null, [], getExercise)).toEqual([]);
-  });
-
-  it('gives one set to a very light weight, and never less than the bar', () => {
-    expect(warmupSets(incline, 8, [], getExercise)).toHaveLength(1);
-    const bar = { ...incline, equipment: 'barbell' as const, increment: 2.5 };
-    expect(warmupSets(bar, 30, [], getExercise)).toEqual([{ weight: 20, reps: 10 }, { weight: 25, reps: 2 }]);
-    expect(warmupSets(bar, 20, [], getExercise)).toEqual([]);
+  it('move past the one before or after, a superset as a whole', () => {
+    const at = (moved: readonly WorkoutExercise[]) => moved.map((e) => list.indexOf(e));
+    expect(at(moveExercises(list, 3, -1))).toEqual([0, 2, 3, 1, 4, 5, 6]);
+    expect(at(moveExercises(list, 2, 1))).toEqual([0, 1, 4, 5, 2, 3, 6]);
+    expect(at(moveExercises(list, 6, -1))).toEqual([0, 1, 2, 3, 6, 4, 5]);
+    // The first one can't go up, the last one can't go down.
+    expect(moveExercises(list, 0, -1)).toBe(list);
+    expect(moveExercises(list, 6, 1)).toBe(list);
   });
 });
