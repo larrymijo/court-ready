@@ -52,7 +52,7 @@ export function trainedFor(weeks: number) {
     version: DATA_VERSION,
     state: {
       settings: {
-        programStart: start, restTimer: true, vibrate: true, restSound: false, restFullScreen: true, restByExercise: {},
+        programStart: start, restTimer: true, vibrate: true, restSound: false, restFullScreen: false, restByExercise: {},
         mealPresets: [{ id: 'm1', name: 'Oats', kcal: 480, proteinG: 38 }], keepAwake: true, lastExportAt: null,
       },
       workouts, active: null as Workout | null, warmupChecked: [], cooldownChecked: [], activeSport: null, dayLogs, body: [], rest: null, plans, planDraft: null,

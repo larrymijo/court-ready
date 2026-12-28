@@ -42,10 +42,10 @@ export async function press(page: Page, name: string | RegExp) {
 /** The question on screen. */
 export const dialog = (page: Page) => page.getByRole('alertdialog');
 
-/** Starts the first workout of the week from the Plan tab and opens its first exercise. */
+/** Starts the first workout of the week from the Plan tab, and goes straight to its first real set. */
 export async function startUpperA(page: Page) {
   await page.goto('plan');
   await button(page, /^Start/).first().click();
-  await press(page, /^Start: /);
-  await expect(button(page, /^Log set 1|^Log warm-up/)).toBeVisible();
+  await button(page, 'Skip the warm-up sets').click();
+  await expect(button(page, /^Log set 1/)).toBeVisible();
 }
