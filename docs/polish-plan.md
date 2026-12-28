@@ -2,7 +2,7 @@
 
 This is the Court-Ready polish plan (first written 9 Nov 2026), revised on 11 Nov 2026 for a broader direction: the app becomes **Hybrid**, one place for sport and gym training in the same weekly plan. The file keeps its name so existing links still work.
 
-**Status on 28 Dec 2026.** Phases 0 to 9 are live in Hybrid (phase 7 since 24 Dec, phases 8 and 9 since 28 Dec). Phase 10 is built since 25 Dec and not on beta yet.
+**Status on 28 Dec 2026.** Phases 0 to 9 are live in Hybrid (phase 7 since 24 Dec, phases 8 and 9 since 28 Dec). Phase 10 is on beta since 28 Dec and waits for the owner's trial on the phone.
 
 Design reference: [Court-Ready Monochrome canvas](https://claude.ai/artifact/2C6G8CAQJLNT8wrDwTv3LU) with eight screens. The new screens (plan list, week view, week editor, sport session) are drawn there at the start of their phase and agreed before they are built.
 
@@ -512,7 +512,7 @@ Needs: phases 3, 4, 7 and 8.
 
 Done when: the body map and the ranking agree, empty states read well with no data, and a year of generated data scrolls smoothly.
 
-### Phase 10. Exercise suggestions (was phase 7, built 25 Dec)
+### Phase 10. Exercise suggestions (was phase 7, on beta since 28 Dec)
 
 You get: swaps that say why they are suggested, easier options when something hurts, and a few extra sets when the week falls short.
 
