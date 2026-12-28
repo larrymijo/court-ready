@@ -64,7 +64,7 @@ export default function WorkoutDetailScreen() {
   const phaseTag = workoutPhaseText(plans, workout).tag;
 
   const onDelete = async () => {
-    if (await confirm('Delete workout?', 'This removes it from your history and charts.', 'Delete', true)) {
+    if (await confirm('Delete this workout?', 'It leaves your history, records and charts.', 'Delete workout', true, 'Keep it')) {
       deleteWorkout(workout.id);
       router.back();
     }

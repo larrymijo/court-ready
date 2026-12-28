@@ -126,7 +126,7 @@ export function ExercisePage({
       destructive: true,
       onPress: later(async () => {
         const logged = we.sets.some((s) => s.done);
-        if (!logged || (await confirm('Remove exercise?', 'The sets you logged for it will be deleted.', 'Remove', true))) removeExercise(we.id);
+        if (!logged || (await confirm(`Remove ${ex.name}?`, 'Its logged sets are deleted.', 'Remove exercise', true, 'Keep it'))) removeExercise(we.id);
       }),
     },
   ];

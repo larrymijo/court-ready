@@ -49,7 +49,7 @@ export default function MealsScreen() {
     reset();
   };
   const onDelete = async (meal: MealPreset) => {
-    if (!(await confirm('Delete this meal?', `${meal.name} disappears from the check-in. Days you logged stay as they are.`, 'Delete', true))) return;
+    if (!(await confirm(`Delete “${meal.name}”?`, 'Days you logged stay as they are.', 'Delete meal', true, 'Keep it'))) return;
     updateSettings({ mealPresets: meals.filter((m) => m.id !== meal.id) });
     if (editing === meal.id) reset();
   };

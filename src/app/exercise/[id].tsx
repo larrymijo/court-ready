@@ -72,9 +72,10 @@ export default function ExerciseScreen() {
   const remove = async () => {
     const ok = await confirm(
       `Remove ${ex.name}?`,
-      'This removes the exercise from the Library and future plan workouts. Your current workout, history and records are kept.',
-      'Remove',
+      'It leaves the Library and your plans. Your history stays.',
+      'Remove exercise',
       true,
+      'Keep it',
     );
     if (ok && removeCustomExercise(id)) {
       if (router.canGoBack()) router.back();

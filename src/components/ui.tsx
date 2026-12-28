@@ -173,6 +173,7 @@ export function Button({
   icon,
   iconRight,
   disabled,
+  danger,
   style,
   flex,
   accessibilityLabel,
@@ -186,13 +187,15 @@ export function Button({
   icon?: IconName;
   iconRight?: IconName;
   disabled?: boolean;
+  /** Red words on the variant's own fill: a full-size button that deletes something. */
+  danger?: boolean;
   style?: StyleProp<ViewStyle>;
   flex?: boolean;
   accessibilityLabel?: string;
 }) {
   const sz: ButtonSize =
     size ?? (small ? 'small' : variant === 'primary' ? 'large' : variant === 'ghost' || variant === 'danger' ? 'small' : 'medium');
-  const v = buttonVariants[variant];
+  const v = danger ? { ...buttonVariants[variant], fg: C.danger } : buttonVariants[variant];
   const iconSize = sz === 'large' || sz === 'medium' ? 18 : 16;
   return (
     <Pressable

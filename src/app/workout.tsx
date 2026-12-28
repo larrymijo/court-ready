@@ -105,9 +105,10 @@ export default function WorkoutScreen() {
     if (!logged) {
       const discard = await confirm(
         'Nothing logged yet',
-        'Tick at least one set to save this workout. Discard it instead?',
-        'Discard',
+        'Log at least one set to save this workout.',
+        'Discard workout',
         true,
+        'Keep training',
       );
       if (discard) {
         discardWorkout();
@@ -119,9 +120,11 @@ export default function WorkoutScreen() {
     const open = exercises.filter((e) => !isStopped(e)).flatMap((e) => e.sets).filter((s) => !s.done).length;
     if (open > 0) {
       const ok = await confirm(
-        'Finish workout?',
-        `${open} set${open === 1 ? ' isn’t' : 's aren’t'} ticked and won’t be saved.`,
-        'Finish',
+        'Finish now?',
+        `${plural(open, 'set')} ${open === 1 ? 'is' : 'are'} still open and won’t be saved.`,
+        'Finish workout',
+        false,
+        'Keep training',
       );
       if (!ok) return;
     }
@@ -150,7 +153,7 @@ export default function WorkoutScreen() {
   };
 
   const onDiscard = async () => {
-    if (await confirm('Discard workout?', 'Everything you logged in this workout will be deleted.', 'Discard', true)) {
+    if (await confirm('Discard this workout?', doneSets > 0 ? `${plural(doneSets, 'logged set')} ${doneSets === 1 ? 'is' : 'are'} deleted.` : '', 'Discard workout', true, 'Keep training')) {
       discardWorkout();
       router.back();
     }

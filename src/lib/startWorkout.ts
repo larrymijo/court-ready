@@ -1,24 +1,34 @@
 import { router } from 'expo-router';
 
-import { confirm } from '@/lib/platform';
+import { ask, type DialogOption } from '@/lib/dialog';
+import { plural } from '@/lib/format';
 import type { SportId } from '@/lib/types';
 import { useStore } from '@/store/useStore';
 
+type Choice = 'resume' | 'replace' | 'cancel';
+
+const stillOpen = (name: string): DialogOption<Choice>[] => [
+  { label: `Resume ${name}`, value: 'resume', kind: 'main' },
+  { label: 'Discard it and start new', value: 'replace', kind: 'danger' },
+  { label: 'Cancel', value: 'cancel' },
+];
+
 /**
- * The "workout in progress" question. True when the caller may go on and start a new workout;
- * false when the person chose to go back to the one in progress (the workout screen is opened).
+ * The "still open" question. True when the caller may go on and start a new workout. "Resume" opens the
+ * one in progress, "Cancel" leaves everything as it is.
  */
 async function mayReplaceActive(): Promise<boolean> {
   const { active } = useStore.getState();
   if (!active) return true;
-  const replace = await confirm(
-    'Workout in progress',
-    `You’re in the middle of “${active.name}”. Discard it and start a new one?`,
-    'Discard & start',
-    true,
+  const sets = active.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
+  const choice = await ask<Choice>(
+    `${active.name} is still open`,
+    sets > 0 ? `${plural(sets, 'set')} logged so far.` : 'Nothing logged yet.',
+    stillOpen(active.name),
+    'cancel',
   );
-  if (!replace) router.push('/workout');
-  return replace;
+  if (choice === 'resume') router.push('/workout');
+  return choice === 'replace';
 }
 
 /**
@@ -59,16 +69,9 @@ export async function startSportFlow(opts: {
 }): Promise<void> {
   const current = useStore.getState().activeSport;
   if (current) {
-    const replace = await confirm(
-      'Session in progress',
-      `You’re in the middle of “${current.name}”. Discard it and start a new one?`,
-      'Discard & start',
-      true,
-    );
-    if (!replace) {
-      router.push('/sport');
-      return;
-    }
+    const choice = await ask<Choice>(`${current.name} is still open`, undefined, stillOpen(current.name), 'cancel');
+    if (choice === 'resume') router.push('/sport');
+    if (choice !== 'replace') return;
   }
   // startSport replaces the session in progress only when it starts a new one.
   if (useStore.getState().startSport(opts)) router.push('/sport');

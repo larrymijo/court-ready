@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import { PlanTags } from '@/components/plan/PlanTags';
 import { BOTTOM_BAR_SPACE, BottomBar, Button, Card, ListRow, Screen, SectionTitle, Txt } from '@/components/ui';
 import { todayISO } from '@/lib/dates';
+import { plural } from '@/lib/format';
 import { planListLine, planStanding } from '@/lib/planView';
 import { notify } from '@/lib/platform';
 import { useStore } from '@/store/useStore';
@@ -20,8 +21,7 @@ export default function PlansScreen() {
 
   const restore = () => {
     const n = restoreExamples();
-    if (n === 0) notify('Examples', 'All the examples are already there.');
-    else notify('Examples restored', n === 1 ? '1 example came back.' : `${n} examples came back.`);
+    notify(n === 0 ? 'All the examples are there' : `${plural(n, 'example')} restored`);
   };
 
   return (

@@ -97,7 +97,7 @@ export default function CheckInScreen() {
 
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const onClose = async () => {
-    if (dirty && !(await confirm('Close without saving?', 'What you entered in this check-in will be lost.', 'Close', true))) return;
+    if (dirty && !(await confirm('Close without saving?', 'What you changed here is lost.', 'Discard changes', true, 'Keep editing'))) return;
     leave();
   };
   const onSave = () => {
@@ -113,7 +113,7 @@ export default function CheckInScreen() {
     leave();
   };
   const onDelete = async () => {
-    if (!(await confirm('Delete this day?', `Everything logged for ${dayTitle(date)} will be deleted.`, 'Delete', true))) return;
+    if (!(await confirm('Delete this day?', `Everything logged for ${dayTitle(date)} is deleted.`, 'Delete day', true, 'Keep it'))) return;
     deleteDay(date);
     const others = Object.entries(edits).filter(([d]) => d !== date);
     // Nothing else to save: back to where the day was opened.

@@ -61,9 +61,10 @@ export default function PlanPage() {
     }
     const ok = await confirm(
       `Delete “${plan.name}”?`,
-      'Your workout history stays.' + (draftLossWarning || ' Only the plan is removed.'),
-      'Delete',
+      'Your workout history stays.' + draftLossWarning,
+      'Delete plan',
       true,
+      'Keep it',
     );
     if (ok && deletePlan(plan.id)) router.replace('/plans');
   };

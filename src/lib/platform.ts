@@ -1,30 +1,27 @@
 import * as Haptics from 'expo-haptics';
-import { Alert, Platform, Vibration } from 'react-native';
+import { Platform, Vibration } from 'react-native';
 
-/** Yes/no question that works on phones and on the web preview. */
-export function confirm(title: string, message: string, okText = 'OK', destructive = false): Promise<boolean> {
-  if (Platform.OS === 'web') {
-    return Promise.resolve(typeof window !== 'undefined' ? window.confirm(`${title}\n\n${message}`) : true);
-  }
-  return new Promise((resolve) => {
-    Alert.alert(
-      title,
-      message,
-      [
-        { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
-        { text: okText, style: destructive ? 'destructive' : 'default', onPress: () => resolve(true) },
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) },
-    );
-  });
+import { ask } from '@/lib/dialog';
+
+/**
+ * A yes/no question with buttons that say what they do. For something that can't be undone
+ * (`destructive`) the way back is the white button, so a hurried tap keeps things as they are.
+ */
+export function confirm(title: string, message: string, okText: string, destructive = false, keepText = 'Cancel'): Promise<boolean> {
+  return ask<boolean>(
+    title,
+    message,
+    [
+      { label: okText, value: true, kind: destructive ? 'danger' : 'main' },
+      { label: keepText, value: false, kind: destructive ? 'main' : 'plain' },
+    ],
+    false,
+  );
 }
 
-export function notify(title: string, message: string): void {
-  if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined') window.alert(`${title}\n\n${message}`);
-    return;
-  }
-  Alert.alert(title, message);
+/** Says something that needs no answer. */
+export function notify(title: string, message?: string): void {
+  void ask(title, message, [{ label: 'OK', value: true, kind: 'main' }], true);
 }
 
 export function tapFeedback(): void {

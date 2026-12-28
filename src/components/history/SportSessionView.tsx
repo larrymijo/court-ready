@@ -81,7 +81,7 @@ export function SportSessionView({ workout }: { workout: Workout }) {
   const note = typeof workout.note === 'string' ? workout.note.trim() : '';
 
   const onDelete = async () => {
-    if (await confirm('Delete session?', 'This removes it from your history and from this week.', 'Delete', true)) {
+    if (await confirm('Delete this session?', 'It leaves your history and this week.', 'Delete session', true, 'Keep it')) {
       deleteWorkout(workout.id);
       router.back();
     }

@@ -69,7 +69,7 @@ function SportSession({ active, setLeaving }: { active: ActiveSport; setLeaving:
   }, [awake]);
 
   const onDiscard = async () => {
-    if (await confirm('Discard session?', 'The time and everything you logged in this session will be deleted.', 'Discard', true)) {
+    if (await confirm('Discard this session?', 'Its time and log are deleted.', 'Discard session', true, 'Keep going')) {
       setLeaving(true);
       useStore.getState().discardSport();
       minimize();
@@ -257,7 +257,7 @@ function CooldownStage({
     const id = saveSport(skippedCooldown ? { skippedCooldown: true } : undefined);
     if (!id) {
       setLeaving(false);
-      notify('Couldn’t save the session', 'Something in the log breaks a rule. Go back to the log and check the minutes, effort and pain.');
+      notify('Couldn’t save the session', 'Go back to the log and check the minutes, effort and pain.');
       return;
     }
     successFeedback();

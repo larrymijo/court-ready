@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { DialogHost } from '@/components/DialogHost';
 import { IconButton } from '@/components/ui';
 import { RestSignal } from '@/components/workout/RestTimer';
 import { registerServiceWorker } from '@/lib/serviceWorker';
@@ -93,6 +94,7 @@ export default function RootLayout() {
           <Stack.Screen name="exercises" options={{ title: 'Exercises' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         </Stack>
+        <DialogHost />
       </ThemeProvider>
     </GestureHandlerRootView>
   );
