@@ -28,13 +28,11 @@ jobs:
       - run: npm run typecheck
       - run: npm test -- --ci
 
-  # Pushes to main and beta are built and published by pages.yml once this workflow has passed.
-  # Pull requests and manual runs get a build here, so a change that breaks the web export is
-  # caught before it is merged.
+  # Opens the built web app in a browser: every screen, a logged workout, a reload, data that can't be
+  # read. pages.yml builds and publishes main and beta only after this whole workflow has passed, so an
+  # app that doesn't start never reaches a phone.
   web:
-    name: Web app builds
-    needs: check
-    if: github.event_name != 'push'
+    name: Built app works in a browser
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -49,16 +47,22 @@ jobs:
           cache: npm
 
       - run: npm ci
-      - run: npx expo export --platform web
+      - run: npm run build:web
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:browser
 
-      - name: Make it installable and offline-ready
-        run: node scripts/finish-web-build.mjs dist
+      # What was on screen when a test failed. All of it is made-up data.
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: browser-test-results
+          path: test-results
 
   # The web app is the one in daily use, so the APK is only built when this workflow is started by
   # hand (Actions → CI → Run workflow).
   android:
     name: Android APK
-    needs: check
+    needs: [check, web]
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 60

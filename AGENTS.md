@@ -21,7 +21,7 @@ npx expo-doctor             # diagnose dependency and config issues
 npx expo install --fix      # fix incompatible package versions
 ```
 
-Run lint and typecheck before declaring any task done.
+Run lint and typecheck before declaring any task done. In this project also `npm test` and, for anything that changes a screen, `npm run build:web` followed by `npm run test:browser`: it opens the built app in a real browser (`e2e/`).
 
 ## Navigation & Routing
 
