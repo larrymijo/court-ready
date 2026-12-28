@@ -283,7 +283,8 @@ function PositionCard({ planId }: { planId: string }) {
         <TextInput
           value={dateText}
           onChangeText={setDateText}
-          style={[fieldStyle, { flex: 1 }]}
+          // Browsers give a text field a width of its own, which would push the button out of the card.
+          style={[fieldStyle, { flex: 1, minWidth: 0 }]}
           placeholder="2026-10-05"
           placeholderTextColor={C.textFaint}
           accessibilityLabel="Date week 1 began"
