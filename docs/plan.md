@@ -2,7 +2,7 @@
 
 The plan in use since 28 Dec 2026. The first roadmap ([polish-plan.md](polish-plan.md)) is finished: phases 0 to 10 are live and phase 11 was dropped. That file stays as it is, because the code refers to its rules by phase and section.
 
-**Status on 28 Dec 2026.** Step 1 is on the beta copy (version 1.1.0, commit 6959f75) and goes to the main app after the owner has trained with it. Step 2 is drawn and waits for approval. Step 3 waits for a decision.
+**Status on 28 Dec 2026.** Step 1 is on the beta copy (version 1.1.0, commit 6959f75). The owner tried it: everything works except the fit on the iPhone's home screen, which version 1.1.1 corrects. Step 2 is drawn and waits for approval. Step 3 waits for a decision.
 
 ## What you asked for and where it lands
 
@@ -59,6 +59,10 @@ No new screens, so nothing had to be drawn.
 - More weight only after every planned set reached the top of the range. Lighter weeks don't count for that.
 - "Next time" at the end of a workout is what the app will really ask for, lighter weeks included.
 - Food advice needs three weigh-ins a week, and says to eat less only after three flat weeks, as the guide does.
+
+**On the iPhone's home screen** (1.1.1)
+- The text at the top is sharp again, and the tabs reach the bottom. iOS 26 blurred the top of the app and left an empty band below it.
+- An icon added from now on has a solid status bar. Icons that are there already are helped too, and don't have to be added again.
 
 **Under the hood**
 - A browser test opens every screen, logs a workout and reloads, before anything is published.
