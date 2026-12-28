@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@/components/Icon';
 import { useSportNow } from '@/components/sport/useSportNow';
 import { sportDef } from '@/data/sports';
-import { formatClock, formatElapsed, plural } from '@/lib/format';
+import { formatClock, formatDate, formatElapsed, plural } from '@/lib/format';
 import { restClock } from '@/lib/rest';
 import { playElapsedMs } from '@/lib/sportClock';
 import type { ActiveSport } from '@/lib/types';
@@ -16,10 +16,11 @@ import { C, R, S, T } from '@/theme';
 export function WorkoutBanner({ bottom }: { bottom: number }) {
   const active = useStore((s) => s.active);
   const rest = useStore((s) => s.rest);
-  const now = useNow(1000, !!active);
+  const past = !!active?.loggedLater;
+  const now = useNow(1000, !!active && !past);
   if (!active) return null;
-  const done = active.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
-  const total = active.exercises.reduce((n, e) => n + e.sets.length, 0);
+  const sets = active.exercises.flatMap((e) => e.sets).filter((s) => s.type === 'normal');
+  const done = sets.filter((s) => s.done).length;
   const clock = restClock(rest, now);
   const restText = !clock ? '' : clock.left > 0 ? ` · rest ${formatClock(clock.left)}` : ` · rest over by ${formatClock(clock.over)}`;
 
@@ -35,7 +36,7 @@ export function WorkoutBanner({ bottom }: { bottom: number }) {
           {active.name}
         </Text>
         <Text style={styles.sub} numberOfLines={1}>
-          {formatElapsed(now - active.startedAt)} · {done} of {plural(total, 'set')}
+          {past ? `Past workout, ${formatDate(active.startedAt)}` : formatElapsed(now - active.startedAt)} · {done} of {plural(sets.length, 'set')}
           {restText}
         </Text>
       </View>

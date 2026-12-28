@@ -171,8 +171,8 @@ export default function SettingsScreen() {
         />
         <Divider />
         <ToggleRow
-          title="Full-screen rest timer"
-          subtitle="Off: a small bar above the Log button"
+          title="Rest timer on the whole screen"
+          subtitle="Off: in the workout, tap it to enlarge"
           value={settings.restFullScreen}
           onChange={(v) => update({ restFullScreen: v })}
         />

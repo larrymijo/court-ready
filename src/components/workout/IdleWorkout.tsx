@@ -43,7 +43,8 @@ export function IdleWorkout() {
     const check = async () => {
       const { active } = useStore.getState();
       const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
-      if (!active || hidden) return;
+      // A past workout is being written down, not done.
+      if (!active || active.loggedLater || hidden) return;
       const step = idleStep(active, touchedAt, Date.now());
       if (step === 'none' || (step === 'ask' && question)) return;
       const sets = loggedSets(active);

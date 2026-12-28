@@ -19,8 +19,7 @@ function shortName(step: ChecklistStep): string {
 }
 
 /**
- * A warm-up or cool-down to tick, step by step: the sport session's warm-up and cool-down and the
- * gym cool-down. A step that links to a drill or a stretch has a how-to button at its end; with
+ * A warm-up or cool-down to tick, step by step, of a sport session or a gym workout. A step that links to a drill or a stretch has a how-to button at its end; with
  * one drill it opens its page, with several it first asks which one.
  */
 export function ChecklistCard({
@@ -28,6 +27,7 @@ export function ChecklistCard({
   checked,
   onToggle,
   headerRight,
+  bare,
 }: {
   checklist: Checklist;
   /** Indexes of the ticked steps. */
@@ -35,6 +35,8 @@ export function ChecklistCard({
   onToggle: (index: number) => void;
   /** Something at the end of the title row, such as a Skip button. */
   headerRight?: ReactNode;
+  /** Only the steps, below a line that already has the title. */
+  bare?: boolean;
 }) {
   const [choosing, setChoosing] = useState<ChecklistStep | null>(null);
   const total = checklist.steps.length;
@@ -48,15 +50,17 @@ export function ChecklistCard({
 
   return (
     <View style={styles.card}>
-      <View style={styles.header}>
-        <Txt v="bar" style={{ flex: 1 }} accessibilityRole="header">
-          {checklist.title}
-        </Txt>
-        <Txt v="small">
-          {count} of {total}
-        </Txt>
-        {headerRight}
-      </View>
+      {bare ? null : (
+        <View style={styles.header}>
+          <Txt v="bar" style={{ flex: 1 }} accessibilityRole="header">
+            {checklist.title}
+          </Txt>
+          <Txt v="small">
+            {count} of {total}
+          </Txt>
+          {headerRight}
+        </View>
+      )}
       {checklist.steps.map((step, i) => {
         const on = checked.includes(i);
         const linked = linkedIds(step).length > 0;

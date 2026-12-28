@@ -2,11 +2,11 @@ import { useMemo } from 'react';
 
 import { exerciseTargets, recentSessions, type ExerciseTargets, type LastPerformance, type SetGoal } from '@/lib/progression';
 import type { ExerciseDef, Workout, WorkoutExercise } from '@/lib/types';
-import { warmupSets, type WarmupSet } from '@/lib/warmup';
+import { warmupSets, warmupsLeft, type WarmupSet } from '@/lib/warmup';
 import { plannedSets } from '@/lib/workoutFlow';
 import { planOfWorkout } from '@/lib/workoutPlan';
 import { useExerciseLookup } from '@/store/useExerciseLookup';
-import { useStore } from '@/store/useStore';
+import { historyOf, useStore } from '@/store/useStore';
 
 export interface ExercisePlan {
   ex: ExerciseDef;
@@ -17,7 +17,7 @@ export interface ExercisePlan {
   targets: ExerciseTargets | null;
   /** What each set will be logged as, in the order of the exercise's sets. */
   planned: SetGoal[];
-  /** Warm-up sets to offer; empty when none are needed, or they are already there. */
+  /** The suggested warm-up sets that are still to do. They follow the weight of the first working set. */
   warmups: WarmupSet[];
 }
 
@@ -29,7 +29,7 @@ export function useExercisePlan(workout: Workout | null, we: WorkoutExercise | u
   return useMemo(() => {
     if (!workout || !we) return null;
     const ex = lookup.get(we.exerciseId);
-    const recent = recentSessions(we.exerciseId, workouts, we.target);
+    const recent = recentSessions(we.exerciseId, historyOf(workout, workouts), we.target);
     // What today is compared with: the last session that asked for the same.
     const last = recent[0] ?? null;
     const targets = we.target
@@ -41,8 +41,8 @@ export function useExercisePlan(workout: Workout | null, we: WorkoutExercise | u
       : null;
     const planned = plannedSets(we.sets, targets?.sets ?? last?.sets ?? [], !last);
     const firstWorking = we.sets.findIndex((s) => s.type === 'normal');
-    const started = we.sets.some((s) => s.done || s.type === 'warmup');
-    const warmups = started || firstWorking < 0 ? [] : warmupSets(ex, planned[firstWorking].weight, workout.exercises, lookup.get);
-    return { ex, last, otherRangeSince: !!last && last.date < last.lastDone, targets, planned, warmups };
+    // Nobody enters warm-up sets of a workout from last week.
+    const ladder = workout.loggedLater || firstWorking < 0 ? [] : warmupSets(ex, planned[firstWorking].weight, workout.exercises, lookup.get);
+    return { ex, last, otherRangeSince: !!last && last.date < last.lastDone, targets, planned, warmups: warmupsLeft(we, ladder) };
   }, [workout, we, workouts, plans, lookup]);
 }
