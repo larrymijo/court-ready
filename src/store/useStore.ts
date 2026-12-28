@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -42,8 +41,11 @@ import {
   syncProgramStart,
   type PlanData,
 } from '@/store/planData';
-import { keepSafetyCopy, readSafetyCopy } from '@/store/safetyCopy';
+import { readWorkouts, repairWorkout } from '@/store/repair';
+import { keepSafetyCopy, readSafetyCopy, type CopyReason } from '@/store/safetyCopy';
 import { isActiveSportShaped, resolveSportStart, sportPlanLink } from '@/store/sportData';
+import { appStorage } from '@/store/storage';
+import { setStorageStatus } from '@/store/storageStatus';
 
 export interface ExportData {
   app: 'court-ready';
@@ -220,8 +222,11 @@ interface State {
    */
   restoreExamples: () => number;
   exportData: () => string;
-  importData: (json: string) => RestoreResult;
-  /** Puts back the data as it was before the last app update changed its shape. */
+  /** Replaces the data with a backup file's. With `check` nothing changes: it only says what the file holds. */
+  importData: (json: string, opts?: { check?: boolean }) => RestoreResult;
+  /** Keeps the data as it is now, for a way back from an import or a deletion. False when there is no room for it. */
+  keepCopy: (reason: CopyReason) => Promise<boolean>;
+  /** Puts back the data from before the last app update, import or deletion. What it replaces becomes the new copy. */
   restoreSafetyCopy: () => Promise<RestoreResult>;
   resetAll: () => void;
 }
@@ -245,6 +250,24 @@ type Saved = { body: BodyEntry[] } & Pick<
   | 'activePlanId'
   | 'planState'
 >;
+
+/** The part of the store that is saved. Actions and what can be worked out again stay out. */
+const toSaved = (s: State): Saved => ({
+  settings: s.settings,
+  workouts: s.workouts,
+  active: s.active,
+  warmupChecked: s.warmupChecked,
+  cooldownChecked: s.cooldownChecked,
+  activeSport: s.activeSport,
+  dayLogs: s.dayLogs,
+  body: bodyEntries(s.dayLogs),
+  rest: s.rest,
+  plans: s.plans,
+  planDraft: s.planDraft,
+  customExercises: s.customExercises,
+  activePlanId: s.activePlanId,
+  planState: s.planState,
+});
 
 const isNumberList = (v: unknown): v is number[] => Array.isArray(v) && v.every((n) => typeof n === 'number');
 
@@ -943,9 +966,13 @@ export const useStore = create<State>()(
         return JSON.stringify(data);
       },
 
-      importData: (json) => {
+      importData: (json, opts) => {
         try {
-          const data = JSON.parse(json) as Partial<ExportData>;
+          const file = JSON.parse(json) as Partial<ExportData> & { state?: unknown };
+          // Also the saved data itself, as the recovery page hands it out when it can't be opened.
+          const data: Partial<ExportData> = file.app === undefined && file.state !== null && typeof file.state === 'object'
+            ? { app: 'court-ready', version: file.version, ...file.state }
+            : file;
           if (data.app !== 'court-ready' || !Array.isArray(data.workouts) || !(Array.isArray(data.dayLogs) || Array.isArray(data.body))) {
             return { ok: false, error: 'This doesn’t look like a Hybrid backup.' };
           }
@@ -996,12 +1023,8 @@ export const useStore = create<State>()(
           };
           // Broken plan data never refuses a file: it is made usable, and the workouts import.
           const planData = normalizePlanData(current, settings.programStart, todayISO());
-          // Every record has an exercises list (a sport session's is empty), and history is newest first.
-          const workouts = current.workouts.map((w): Workout => {
-            const record = w as unknown;
-            if (record === null || typeof record !== 'object' || Array.isArray(record)) return w;
-            return Array.isArray((record as Partial<Workout>).exercises) ? w : { ...w, exercises: [] };
-          });
+          const workouts = [...readWorkouts(current.workouts)];
+          if (opts?.check) return { ok: true, workouts: workouts.length };
           set({
             // A file whose old programStart differs from Court-Ready's start gets Court-Ready's.
             settings: syncProgramStart(settings, planData.planState),
@@ -1011,11 +1034,13 @@ export const useStore = create<State>()(
             dayLogs: savedDays(current),
             ...planData,
           });
-          return { ok: true, workouts: current.workouts.length };
+          return { ok: true, workouts: workouts.length };
         } catch {
           return { ok: false, error: 'Couldn’t read that text. Paste the whole export.' };
         }
       },
+
+      keepCopy: (reason) => keepSafetyCopy(toSaved(get()), DATA_VERSION, reason),
 
       restoreSafetyCopy: async () => {
         const copy = await readSafetyCopy();
@@ -1032,20 +1057,24 @@ export const useStore = create<State>()(
         };
         // The plans as the upgrade made them from that copy: no plan change made since survives.
         const planData = normalizePlanData(saved, settings.programStart, todayISO());
+        const workouts = readWorkouts(saved.workouts);
+        // The two change places, so going back can be taken back. Not when nothing was opened: then the
+        // store is empty, and the copy is the only thing left.
+        if (useStore.persist.hasHydrated()) await get().keepCopy('restore');
         set({
           settings: syncProgramStart(settings, planData.planState),
-          workouts: saved.workouts,
+          workouts,
           dayLogs: savedDays(saved),
           customExercises: readCustomExercises(saved.customExercises),
           planDraft: null,
-          active: saved.active ?? null,
-          warmupChecked: saved.warmupChecked ?? [],
+          active: repairWorkout(saved.active),
+          warmupChecked: isNumberList(saved.warmupChecked) ? saved.warmupChecked : [],
           cooldownChecked: isNumberList(saved.cooldownChecked) ? saved.cooldownChecked : [],
           activeSport: isActiveSportShaped(saved.activeSport) ? saved.activeSport : null,
           rest: null,
           ...planData,
         });
-        return { ok: true, workouts: saved.workouts.length };
+        return { ok: true, workouts: workouts.length };
       },
 
       resetAll: () =>
@@ -1063,7 +1092,9 @@ export const useStore = create<State>()(
     {
       name: STORE_KEY,
       version: DATA_VERSION,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => appStorage),
+      // Data that can't be opened stays where it is, and the app shows what can be done about it.
+      onRehydrateStorage: () => (_state, error) => setStorageStatus({ loadFailed: error !== undefined }),
       // An app update that changes the data's shape arrives here once, with what the phone had saved.
       migrate: async (persisted, version) => {
         if (version < DATA_VERSION) await keepSafetyCopy(persisted, version);
@@ -1091,30 +1122,25 @@ export const useStore = create<State>()(
         const draft = isSaved ? saved.planDraft : current.planDraft;
         const planDraft = isPlanShaped(draft) ? draft : null;
         const dayLogs = isSaved ? savedDays({ dayLogs: saved.dayLogs, body }) : current.dayLogs;
-        return { ...current, ...saved, settings, ...planData, ...sport, customExercises, planDraft, dayLogs };
+        // A record that misses something would break every screen that shows it.
+        const gym = isSaved
+          ? {
+              workouts: readWorkouts(saved.workouts),
+              active: repairWorkout(saved.active),
+              warmupChecked: isNumberList(saved.warmupChecked) ? saved.warmupChecked : [],
+            }
+          : {};
+        return { ...current, ...saved, ...gym, settings, ...planData, ...sport, customExercises, planDraft, dayLogs };
       },
-      partialize: (s): Saved => ({
-        settings: s.settings,
-        workouts: s.workouts,
-        active: s.active,
-        warmupChecked: s.warmupChecked,
-        cooldownChecked: s.cooldownChecked,
-        activeSport: s.activeSport,
-        dayLogs: s.dayLogs,
-        body: bodyEntries(s.dayLogs),
-        rest: s.rest,
-        plans: s.plans,
-        planDraft: s.planDraft,
-        customExercises: s.customExercises,
-        activePlanId: s.activePlanId,
-        planState: s.planState,
-      }),
+      partialize: toSaved,
     },
   ),
 );
 
 const subscribeHydration = (onChange: () => void) => useStore.persist.onFinishHydration(onChange);
-const isHydrated = () => useStore.persist.hasHydrated();
+let opened = false;
+// Stays true when the data is read again later (another window saved something): the screens stay open.
+const isHydrated = () => (opened ||= useStore.persist.hasHydrated());
 
 /** True once saved data has been loaded from the phone. */
 export function useHydrated(): boolean {

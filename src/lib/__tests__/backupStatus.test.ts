@@ -20,7 +20,7 @@ describe('backupStatus', () => {
     expect(backupStatus([finished(1), finished(3)], null, now)).toEqual({ unsaved: 2, remind: false });
   });
 
-  it('reminds once the oldest unsaved workout is two weeks old', () => {
+  it('reminds once the oldest unsaved workout is a week old', () => {
     expect(backupStatus([finished(BACKUP_REMINDER_DAYS - 1)], null, now).remind).toBe(false);
     expect(backupStatus([finished(1), finished(BACKUP_REMINDER_DAYS)], null, now)).toEqual({ unsaved: 2, remind: true });
   });

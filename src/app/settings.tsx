@@ -6,22 +6,26 @@ import { Platform, TextInput, View } from 'react-native';
 import { Button, Card, Divider, Row, Screen, SectionTitle, ToggleRow, Txt, fieldStyle } from '@/components/ui';
 import { canPickBackupFile, pickBackupFile } from '@/lib/backup';
 import { backupStatus, daysAgoText } from '@/lib/backupStatus';
-import { IS_BETA } from '@/lib/channel';
+import { BUILD_ID, IS_BETA } from '@/lib/channel';
 import { dayLogSummaryLine, planSummaryLine, sportSummaryLine, summarizeData, summaryLines } from '@/lib/dataSummary';
 import { todayISO } from '@/lib/dates';
 import { exportBackup } from '@/lib/exportBackup';
 import { formatDataSize, formatDateLong, plural } from '@/lib/format';
 import { confirm, notify } from '@/lib/platform';
 import { useNow } from '@/lib/useNow';
-import { readSafetyCopy, savedDataLength, type SafetyCopy } from '@/store/safetyCopy';
+import { dropSafetyCopy, readSafetyCopy, SAFETY_COPY_DAYS, savedDataLength, type CopyReason, type SafetyCopy } from '@/store/safetyCopy';
 import { useStore } from '@/store/useStore';
 import { C, S } from '@/theme';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Browsers give a web app about this much room for saved data. Text is stored as 2 bytes a character. */
 const WEB_STORAGE_BYTES = 5 * 1024 * 1024;
-/** How long after an update the "go back to the earlier copy" option stays on screen. */
-const SAFETY_COPY_DAYS = 30;
+const COPY_FROM: Record<CopyReason, string> = {
+  update: 'Before the app update of',
+  import: 'Before the import of',
+  delete: 'Before you deleted your data on',
+  restore: 'Before you went back to a copy on',
+};
 const ICON_STEPS = [
   'Here: Export backup, and note the data summary at the top of Your data.',
   'In Safari, open the app’s address, then Share → Add to Home Screen.',
@@ -29,14 +33,21 @@ const ICON_STEPS = [
   'Check that the summary matches. Then delete the old icon and use only the new one: two icons can keep two separate copies of your data.',
 ];
 
+/** How many workouts a copy holds. It is read as it was saved, so nothing about it is certain. */
+function copyWorkouts(copy: SafetyCopy): number {
+  const { workouts } = copy.state as { workouts?: unknown };
+  return Array.isArray(workouts) ? workouts.length : 0;
+}
+
 function draftLossWarning(): string {
-  return useStore.getState().planDraft ? ' Your unsaved plan draft will be discarded too.' : '';
+  return useStore.getState().planDraft ? ' Your unsaved plan draft goes too.' : '';
 }
 
 export default function SettingsScreen() {
   const settings = useStore((s) => s.settings);
   const update = useStore((s) => s.updateSettings);
   const importData = useStore((s) => s.importData);
+  const keepCopy = useStore((s) => s.keepCopy);
   const restoreSafetyCopy = useStore((s) => s.restoreSafetyCopy);
   const resetAll = useStore((s) => s.resetAll);
   const workouts = useStore((s) => s.workouts);
@@ -78,33 +89,47 @@ export default function SettingsScreen() {
   }, [workouts.length, dayLogs, settings, customExercises]);
 
   const onRestoreCopy = async () => {
+    if (!safetyCopy) return;
     const ok = await confirm(
-      'Go back to the earlier copy?',
-      'This replaces your workouts, daily check-ins, plans, custom exercises and settings with the copy from before the update. Anything logged since then is lost, so export a backup first.' + draftLossWarning(),
-      'Go back',
-      true,
+      'Go back to this copy?',
+      `It has ${plural(copyWorkouts(safetyCopy), 'workout')}, you have ${workouts.length} now. What you have now becomes the copy.${draftLossWarning()}`,
+      'Go back to it',
     );
     if (!ok) return;
     const res = await restoreSafetyCopy();
-    if (res.ok) notify('Restored', `${plural(res.workouts, 'workout')} ${res.workouts === 1 ? 'is' : 'are'} back from the earlier copy.`);
+    if (res.ok) notify(`${plural(res.workouts, 'workout')} ${res.workouts === 1 ? 'is' : 'are'} back`);
     else notify('Couldn’t go back', res.error);
   };
 
-  const runImport = async (text: string) => {
-    const ok = await confirm(
-      'Import data?',
-      'This replaces your current workouts, daily check-ins, plans, custom exercises and settings.' + draftLossWarning(),
-      'Import',
-      true,
-    );
-    if (!ok) return;
-    const res = importData(text.trim());
-    if (res.ok) {
-      setImportText('');
-      notify('Imported', `${plural(res.workouts, 'workout')} restored.`);
-    } else {
-      notify('Import failed', res.error);
+  const onDropCopy = async () => {
+    if (!(await confirm('Delete this copy?', 'Your data stays as it is now.', 'Delete copy', true, 'Keep it'))) return;
+    await dropSafetyCopy();
+    setSafetyCopy(null);
+  };
+
+  /** Keeps what is there now. Without room for it, asks whether to go on without a way back. */
+  const keepOrAsk = async (reason: CopyReason, goOn: string): Promise<boolean> =>
+    (await keepCopy(reason)) ||
+    confirm('No room for a copy', 'There would be no way back to what you have now. Export a backup first.', goOn, true, 'Cancel');
+
+  const runImport = async (json: string) => {
+    const text = json.trim();
+    const found = importData(text, { check: true });
+    if (!found.ok) return notify('Import failed', found.error);
+    // On an empty app there is nothing to lose, so nothing to ask.
+    if (workouts.length > 0 || dayLogs.length > 0) {
+      const ok = await confirm(
+        'Replace your data?',
+        `The file has ${plural(found.workouts, 'workout')}, this phone has ${workouts.length}.${draftLossWarning()}`,
+        'Replace my data',
+        true,
+      );
+      if (!ok || !(await keepOrAsk('import', 'Import anyway'))) return;
     }
+    const res = importData(text);
+    if (!res.ok) return notify('Import failed', res.error);
+    setImportText('');
+    notify(`${plural(res.workouts, 'workout')} imported`);
   };
 
   const onImport = async () => {
@@ -118,15 +143,15 @@ export default function SettingsScreen() {
 
   const onReset = async () => {
     const ok = await confirm(
-      'Delete everything?',
-      `Your ${plural(workouts.length, 'workout')}, daily check-ins and custom exercises will be deleted. Plans and settings will reset to their defaults. Export first if you want a backup.${draftLossWarning()}`,
-      'Delete all',
+      'Delete all data?',
+      `${plural(workouts.length, 'workout')}, your check-ins, plans and settings. A copy stays here for ${SAFETY_COPY_DAYS} days, unless you delete that too.${draftLossWarning()}`,
+      'Delete all data',
       true,
+      'Keep my data',
     );
-    if (ok) {
-      resetAll();
-      router.back();
-    }
+    if (!ok || !(await keepOrAsk('delete', 'Delete without a copy'))) return;
+    resetAll();
+    router.back();
   };
 
   return (
@@ -226,11 +251,14 @@ export default function SettingsScreen() {
         {safetyCopy && showSafetyCopy ? (
           <>
             <Divider />
-            <Txt v="small">
-              The app updated how it saves your data on {formatDateLong(Date.parse(safetyCopy.savedAt))} and kept a copy
-              from just before. If something looks wrong since then, you can go back to it.
-            </Txt>
-            <Button variant="secondary" icon="arrow-undo-outline" title="Go back to that copy" onPress={onRestoreCopy} />
+            <View style={{ gap: 2 }}>
+              <Txt v="h2">Copy of your data</Txt>
+              <Txt v="small">
+                {COPY_FROM[safetyCopy.reason]} {formatDateLong(Date.parse(safetyCopy.savedAt))} · {plural(copyWorkouts(safetyCopy), 'workout')}
+              </Txt>
+            </View>
+            <Button variant="secondary" icon="arrow-undo-outline" title="Go back to this copy" onPress={onRestoreCopy} />
+            <Button variant="danger" title="Delete this copy" onPress={onDropCopy} />
           </>
         ) : null}
         <Divider />
@@ -281,6 +309,7 @@ export default function SettingsScreen() {
           Hybrid {Constants.expoConfig?.version ?? ''}
           {IS_BETA ? ' · beta' : ''}
         </Txt>
+        {BUILD_ID ? <Txt v="caption">Build {BUILD_ID}</Txt> : null}
         {IS_BETA ? (
           <Txt v="small" color={C.text}>
             This is the beta copy, for trying changes first. It keeps its own data, separate from the main app.

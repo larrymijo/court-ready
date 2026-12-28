@@ -4,12 +4,12 @@ import type { Workout } from '@/lib/types';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Training that has gone this long without being in a backup triggers the reminder. */
-export const BACKUP_REMINDER_DAYS = 14;
+export const BACKUP_REMINDER_DAYS = 7;
 
 export interface BackupStatus {
   /** Finished workouts that no backup holds yet. */
   unsaved: number;
-  /** Whether to nudge for a backup: the oldest unsaved workout is two weeks old or more. */
+  /** Whether to nudge for a backup: the oldest unsaved workout is a week old or more. */
   remind: boolean;
 }
 
