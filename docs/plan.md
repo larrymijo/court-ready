@@ -2,7 +2,7 @@
 
 The plan in use since 28 Dec 2026. The first roadmap ([polish-plan.md](polish-plan.md)) is finished: phases 0 to 10 are live and phase 11 was dropped. That file stays as it is, because the code refers to its rules by phase and section.
 
-**Status on 28 Dec 2026.** Step 1 is built and tested (version 1.1.0) and waits for the owner's OK to go to the beta copy. Step 2 is drawn and waits for approval. Step 3 waits for a decision.
+**Status on 28 Dec 2026.** Step 1 is on the beta copy (version 1.1.0, commit 6959f75) and goes to the main app after the owner has trained with it. Step 2 is drawn and waits for approval. Step 3 waits for a decision.
 
 ## What you asked for and where it lands
 
