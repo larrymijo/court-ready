@@ -4,7 +4,6 @@ import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
 import { Platform, Text, View } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { DialogHost } from '@/components/DialogHost';
 import { BrokenScreen, LoadFailedScreen } from '@/components/RecoveryScreen';
@@ -80,7 +79,7 @@ export default function RootLayout() {
   if (!hydrated) return loadFailed ? <LoadFailedScreen /> : null;
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: C.bg }}>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
       <ThemeProvider value={navTheme}>
         <StatusBar style="light" />
         <RestSignal />
@@ -131,6 +130,6 @@ export default function RootLayout() {
         </View>
         <DialogHost />
       </ThemeProvider>
-    </GestureHandlerRootView>
+    </View>
   );
 }
