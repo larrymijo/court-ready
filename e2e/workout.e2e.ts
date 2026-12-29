@@ -36,6 +36,49 @@ test.describe('a workout on one page', () => {
     expect(errors).toEqual([]);
   });
 
+  test('takes a whole session with the button at the bottom', async ({ page }) => {
+    await page.clock.install({ time: new Date() });
+    await install(page, data);
+    await page.goto('plan');
+    await button(page, /^Start/).first().click();
+    const next = button(page, /^(Log |Finish workout$)/);
+    const skip = button(page, 'Skip rest');
+    const train = async () => {
+      for (let taps = 0; taps < 60; taps++) {
+        await expect(next.or(skip)).toBeVisible();
+        await page.clock.fastForward('00:40');
+        if (await button(page, 'Finish workout').isVisible()) return;
+        await ((await skip.isVisible()) ? skip : next).click();
+      }
+    };
+    await train();
+    const done = await page.getByRole('heading', { name: /^(\d+) of \1 sets · Upper A$/ }).innerText();
+    await expect(page).toHaveURL(/workout$/);
+
+    // One more exercise, and it goes on.
+    await button(page, 'Add exercise').last().click();
+    await page.getByRole('textbox', { name: 'Search exercises' }).fill('hammer');
+    await button(page, /^Hammer curl/).click();
+    await button(page, 'Add 1 exercise').click();
+    await expect(page.getByRole('heading', { name: 'Hammer curl' })).toBeVisible();
+    await train();
+    await button(page, 'Finish workout').click();
+    await expect(page.getByText('Workout complete')).toBeVisible();
+
+    const [workout] = (await saved(page)).state.workouts;
+    const sets = workout.exercises.flatMap((e) => e.sets.map((s) => ({ ...s, of: e.exerciseId })));
+    expect(workout.exercises.at(-1)!.exerciseId).toBe('hammer');
+    expect(sets.filter((s) => s.type === 'normal' && s.of !== 'hammer')).toHaveLength(Number.parseInt(done, 10));
+    expect(sets.every((s) => s.done && s.reps! > 0 && s.doneAt! >= workout.startedAt && s.doneAt! <= workout.finishedAt!)).toBe(true);
+    // Warm-up sets before the first press and the first row, light to heavy.
+    const warmups = (id: string) => sets.filter((s) => s.of === id && s.type === 'warmup').map((s) => s.weight!);
+    expect([warmups('incline').length, warmups('csrow').length, warmups('cablefly').length]).toEqual([3, 2, 0]);
+    expect(warmups('incline')).toEqual(warmups('incline').toSorted((a, b) => a - b));
+    // The partners of a superset took turns.
+    const order = sets.filter((s) => s.of === 'lateral' || s.of === 'facepull').toSorted((a, b) => a.doneAt! - b.doneAt!).map((s) => s.of);
+    expect(order.slice(0, 4)).toEqual(['lateral', 'facepull', 'lateral', 'facepull']);
+  });
+
   test('shows every exercise, folds what is done and alternates a superset', async ({ page }) => {
     await install(page, data);
     await startUpperA(page);
@@ -285,7 +328,7 @@ test.describe('the rest', () => {
     await press(page, /^Log set 1/);
     const dock = button(page, /of rest left/);
     await expect(dock).toHaveAccessibleName(/^2:30 of rest left\. Next: set 2 of 3, /);
-    await button(page, '15 seconds more rest').click();
+    await press(page, '15 seconds more rest');
     await expect(dock).toHaveAccessibleName(/^2:4\d of rest left/);
     await press(page, /of rest left/);
     await expect(page.getByText('of 2:45').first()).toBeVisible();
@@ -311,7 +354,7 @@ test.describe('the rest', () => {
     await press(page, /^Log set 1/);
     await expect(page.getByText('of 2:30').first()).toBeVisible();
     // At the start the white field covers everything: a tap on the words goes through it.
-    await button(page, '15 seconds more rest').click();
+    await press(page, '15 seconds more rest');
     await expect(page.getByText('of 2:45').first()).toBeVisible();
     await button(page, '15 seconds less rest').click();
     await expect(page.getByText('of 2:30').first()).toBeVisible();
@@ -322,6 +365,38 @@ test.describe('the rest', () => {
     await press(page, /^Log set 2/);
     await press(page, 'Back to the workout');
     await expect(button(page, /of rest left/)).toBeVisible();
+  });
+});
+
+test.describe('a hurried tap', () => {
+  test('on the timer never logs a set or changes the rest', async ({ page }) => {
+    await page.clock.install({ time: new Date() });
+    await install(page, data);
+    await startUpperA(page);
+    const done = async () => (await active(page)).exercises[0].sets.filter((s) => s.done).length;
+    // The second tap of a double tap on Log lands on the timer that takes its place.
+    await press(page, /^Log set 1/);
+    await button(page, '15 seconds more rest').click();
+    await expect(button(page, /of rest left/)).toHaveAccessibleName(/^2:\d\d of rest left/);
+    expect((await saved(page)).state.rest!.duration).toBe(150);
+
+    // A tap meant for Skip lands on Log when the rest ends at that moment.
+    await page.clock.fastForward('02:30');
+    await button(page, /^Log set 2/).click();
+    await page.waitForTimeout(300);
+    expect(await done()).toBe(1);
+    await page.waitForTimeout(700);
+    await button(page, /^Log set 2/).click();
+    await expect.poll(done).toBe(2);
+  });
+
+  test('on Skip above the warm-up sets can be taken back', async ({ page }) => {
+    await install(page, data);
+    await startUpperA(page);
+    await expect(page.getByRole('checkbox', { name: /^Warm-up set:/ })).toHaveCount(0);
+    await more(page, 'Low-incline', 'Suggest warm-up sets');
+    await expect(page.getByRole('checkbox', { name: /^Warm-up set:/ })).toHaveCount(3);
+    await expect(button(page, /^Log warm-up set/)).toBeVisible();
   });
 });
 

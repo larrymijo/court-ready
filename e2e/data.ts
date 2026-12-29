@@ -55,7 +55,7 @@ export function trainedFor(weeks: number) {
         programStart: start, restTimer: true, vibrate: true, restSound: false, restFullScreen: false, restByExercise: {},
         mealPresets: [{ id: 'm1', name: 'Oats', kcal: 480, proteinG: 38 }], keepAwake: true, lastExportAt: null,
       },
-      workouts, active: null as Workout | null, warmupChecked: [], cooldownChecked: [], activeSport: null, dayLogs, body: [], rest: null, plans, planDraft: null,
+      workouts, active: null as Workout | null, warmupChecked: [], cooldownChecked: [], activeSport: null, dayLogs, body: [], rest: null as { duration: number } | null, plans, planDraft: null,
       customExercises: [], activePlanId: plan.id, planState: { [plan.id]: state },
     },
   };
