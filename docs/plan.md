@@ -85,7 +85,7 @@ Drawn on the canvas, row "Plan 2 · the workout on one page", agreed on 28 Dec 2
 - **Add exercise** is at the end of the list and in the header, always. Swap, add a set, move and remove are in the exercise's menu, with pain and notes. The target, the cue and the photo are behind a tap on its name.
 - **An empty workout** opens with the search and what you do often. One tap adds an exercise, with its sets and weight filled in.
 
-**The timer** takes the button's place while you rest, so the list stays in view. A white field empties as the time passes. Tap it for the whole screen, which works the same way and can be read from the floor; a setting opens it like that every time. At zero the button is back and says how long the rest is over. The whole screen says "Go" and shows the next set.
+**The timer** takes the button's place while you rest, so the list stays in view. A white field empties as the time passes. Tap it for the whole screen, which works the same way and can be read from the floor; a setting opens it like that every time. At zero the button is back and says how long the rest is over. The whole screen says "Go" and shows the next set. The timer and the button share one place, so a hurried tap does no harm: just after the rest ended it still means the timer and logs nothing, and a double tap on Log doesn't lengthen the rest.
 
 **Warm-up sets** stand in one row above the first set, already filled in, and follow the working weight when you change it. They come before the first heavy lift of a muscle. The heavier the lift, the more steps:
 
@@ -98,7 +98,7 @@ Drawn on the canvas, row "Plan 2 · the workout on one page", agreed on 28 Dec 2
 | Dumbbells, machines, cables | 50% × 10 · 70% × 5 · 85% × 2 |
 | The next heavy lift for another muscle | 60% × 6 · 80% × 3 |
 
-Weights are rounded to what the equipment has. The rest after a warm-up set is one minute. Warm-up sets never count as hard sets. "Skip" removes them.
+Weights are rounded to what the equipment has. The rest after a warm-up set is one minute. Warm-up sets never count as hard sets. "Skip" removes them, and the exercise's menu brings them back.
 
 **Before and after**
 - **A past workout** is added from the history, in the same list, without a timer. It starts with the planned workout that is most likely missing, at your usual time: tick what you did, change what was different. It is compared with what came before it, counts in its own week, and is marked as added later.
