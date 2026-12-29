@@ -2,7 +2,7 @@
 
 The plan in use since 28 Dec 2026. The first roadmap ([polish-plan.md](polish-plan.md)) is finished: phases 0 to 10 are live and phase 11 was dropped. That file stays as it is, because the code refers to its rules by phase and section.
 
-**Status on 29 Dec 2026.** Step 1 is on the beta copy (version 1.1.1). The owner tried 1.1.0: everything works, and the fit on the iPhone's home screen was corrected after that. Step 2 is built (version 1.2.0) and waits for the OK for the beta copy. Step 3 waits for a decision.
+**Status on 29 Dec 2026.** Step 1 is on the beta copy (version 1.1.1). The owner tried 1.1.0: everything works, and the fit on the iPhone's home screen was corrected after that. Step 2 is on the beta copy since 29 Dec 2026 (version 1.2.0), for the owner to train with. Neither is on `main`. Step 3 waits for a decision.
 
 ## What you asked for and where it lands
 
