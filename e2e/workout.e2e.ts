@@ -113,6 +113,15 @@ test.describe('a workout on one page', () => {
     await button(page, 'Save').click();
     await expect(button(page, /^Change set 1: .* × 7, done/)).toBeVisible();
     expect((await active(page)).exercises[0].sets[0]).toMatchObject({ reps: 7, rir: 2, done: true });
+    // A slip of the finger is asked about here too.
+    await button(page, /^Change set 1: /).click();
+    await page.getByRole('textbox', { name: 'Weight in kg' }).last().fill('220');
+    await button(page, 'Save').click();
+    await expect(page.getByText(/^You usually lift about \d+(\.\d)? kg\.$/)).toBeVisible();
+    await expect(button(page, 'Save 220 kg')).toBeVisible();
+    await page.getByRole('textbox', { name: 'Weight in kg' }).last().fill('24');
+    await button(page, 'Save').click();
+    await expect(button(page, /^Change set 1: 24 kg × 7, done/)).toBeVisible();
 
     // The third set before the second.
     await button(page, /^Change set 3: /).click();
@@ -133,6 +142,13 @@ test.describe('a workout on one page', () => {
     await expect(steps.nth(0)).toHaveAccessibleName('Warm-up set: 20 kg × 10');
     await expect(steps.nth(2)).toHaveAccessibleName('Warm-up set: 34 kg × 2');
     await page.getByRole('textbox', { name: 'Weight in kg' }).fill('20');
+    // Ticked and unticked again: it is offered as before.
+    await steps.nth(0).click();
+    await expect(steps.nth(0)).toBeChecked();
+    await steps.nth(0).click();
+    await expect(steps).toHaveCount(3);
+    await expect(steps.nth(0)).not.toBeChecked();
+    await press(page, 'Skip rest');
     await press(page, 'Log warm-up set · 10 kg × 10');
     await expect(steps.nth(0)).toBeChecked();
     await expect(button(page, /^1:00 of rest left\. Next: warm-up set, 14 kg × 5/)).toBeVisible();
@@ -227,7 +243,15 @@ test.describe('a workout on one page', () => {
   });
 
   test('offers what the week is missing after the last set', async ({ page }) => {
-    await install(page, data);
+    // On a Sunday nothing is left to catch up with, and this week nothing was done yet.
+    const sunday = new Date();
+    sunday.setDate(sunday.getDate() + ((7 - sunday.getDay()) % 7));
+    sunday.setHours(12, 0, 0, 0);
+    const monday = sunday.getTime() - 6.5 * 86_400_000;
+    const before = structuredClone(data);
+    before.state.workouts = before.state.workouts.filter((w) => w.startedAt < monday);
+    await page.clock.install({ time: sunday });
+    await install(page, before);
     await startUpperA(page);
     // Everything but the last set of the last exercise was done a moment ago.
     await page.evaluate(() => {
@@ -238,9 +262,18 @@ test.describe('a workout on one page', () => {
       localStorage.setItem('court-ready', JSON.stringify(d));
     });
     await page.reload();
+    await expect(page.getByText(/below plan this week$/)).toHaveCount(0);
     await press(page, /^Log set 2/);
     await expect(button(page, 'Finish workout')).toBeVisible();
     await expect(page.getByRole('checkbox', { name: 'Upper cool-down done' })).toBeInViewport();
+    await expect(page.getByRole('heading', { name: /below plan this week$/ })).toBeVisible();
+    // One tap puts it into the workout, open and with its goal.
+    const name = (await button(page, /^Add (?!exercise)/).first().getAttribute('aria-label'))!.slice(4);
+    await press(page, `Add ${name}`);
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(button(page, `Add ${name}`)).toHaveCount(0);
+    await expect(button(page, /^(Log |Enter )/)).toBeVisible();
+    expect((await active(page)).exercises).toHaveLength(9);
   });
 });
 
@@ -329,6 +362,29 @@ test.describe('a past workout', () => {
     expect(late.exercises[1].sets[0].reps).toBe(6);
     expect(late.exercises[2].sets).toMatchObject([{ weight: 15, done: true }]);
     expect(workouts.map((w) => w.startedAt)).toEqual(workouts.map((w) => w.startedAt).sort((a, b) => b - a));
+  });
+
+  test('asks for the weight of an exercise that is new', async ({ page }) => {
+    await install(page, data);
+    await page.goto('history');
+    await button(page, 'Add a past one').click();
+    await button(page, /^Gym workout/).click();
+    await button(page, /^Workout: /).click();
+    await button(page, /^Another workout/).click();
+    await button(page, /^Search \d+ exercises/).click();
+    await page.getByRole('textbox', { name: 'Search exercises' }).fill('barbell bench press');
+    await button(page, /^Barbell bench press/).click();
+    await button(page, 'Add 1 exercise').click();
+    // There is no plan to tick: it opens, and a tick asks what it was.
+    await page.getByRole('checkbox', { name: 'Barbell bench press, done as planned' }).click();
+    await page.getByRole('checkbox', { name: /^Set 1:/ }).click();
+    await page.getByRole('textbox', { name: 'Reps' }).fill('10');
+    await expect(button(page, 'Save')).toBeDisabled();
+    await page.getByRole('textbox', { name: 'Weight in kg' }).fill('60');
+    await button(page, 'Save').click();
+    await expect(page.getByRole('checkbox', { name: 'Set 1: 60 kg × 10' })).toBeChecked();
+    await press(page, 'Save workout · 1 set');
+    await expect(page.getByText('Added later')).toBeVisible();
   });
 
   test('can be left without a trace', async ({ page }) => {
