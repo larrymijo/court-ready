@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { PickerBoxProps, PickerFieldProps } from '@/components/sport/PickerField';
-import { C, R, SIZE, T } from '@/theme';
+import { C, R, S, SIZE, T } from '@/theme';
 
 const style: CSSProperties = {
   width: 160,
@@ -70,7 +70,7 @@ export function PickerBox({ kind, label, text, value, max, onChange, style: box 
 }
 
 const styles = StyleSheet.create({
-  box: { minHeight: 58, borderRadius: R.control, backgroundColor: C.control, paddingHorizontal: 14, justifyContent: 'center' },
+  box: { minHeight: 58, borderRadius: R.control, backgroundColor: C.control, paddingHorizontal: S.md, justifyContent: 'center' },
   label: { fontSize: 12, lineHeight: 16, color: C.textMuted },
   value: { ...T.rowTitle, color: C.text },
 });

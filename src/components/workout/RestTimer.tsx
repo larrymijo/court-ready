@@ -2,10 +2,11 @@
 // whole screen. The words on it are drawn twice, black on the field and white beside it, so they turn as
 // the edge of the field goes through them.
 import { useEffect, useState, type ReactNode } from 'react';
-import { PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Ionicons from '@/components/Icon';
+import { SessionBar } from '@/components/sport/SessionBar';
 import { formatClock } from '@/lib/format';
 import { restDoneFeedback } from '@/lib/platform';
 import { pressOnce } from '@/lib/pressOnce';
@@ -40,7 +41,7 @@ export interface UpNext {
 }
 
 /** The clock of the running rest, four times a second. Null when there is none. */
-export function useRestClock(): RestClock | null {
+function useRestClock(): RestClock | null {
   const rest = useStore((s) => s.rest);
   return restClock(rest, useNow(250, !!rest));
 }
@@ -49,12 +50,14 @@ const timeText = (clock: RestClock) => (clock.left > 0 ? formatClock(Math.ceil(c
 
 /** Height of the button at the bottom of a workout, and of the timer that takes its place. */
 const DOCK = 72;
+/** Below this width there is no room for +15 next to what comes next. It is on the full screen too. */
+const ROOM_FOR_MORE = 320;
 
 /**
  * The button at the bottom of a workout. It is as tall as the timer, so nothing jumps when one takes the
  * place of the other. `sub` is a second line: how long the rest is over.
  */
-export function WorkoutButton({ title, sub, disabled, onPress }: { title: string; sub?: string; disabled?: boolean; onPress: () => void }) {
+function WorkoutButton({ title, sub, disabled, onPress }: { title: string; sub?: string; disabled?: boolean; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -72,7 +75,7 @@ export function WorkoutButton({ title, sub, disabled, onPress }: { title: string
 }
 
 /** The rest in the place of the Log button, so the list stays in view. Tap it for the full screen. */
-export function RestDock({ clock, upNext, onExpand }: { clock: RestClock; upNext: UpNext | null; onExpand: () => void }) {
+function RestDock({ clock, upNext, onExpand }: { clock: RestClock; upNext: UpNext | null; onExpand: () => void }) {
   const adjustRest = useStore((s) => s.adjustRest);
   const clearRest = useStore((s) => s.clearRest);
   const [width, setWidth] = useState(0);
@@ -90,7 +93,7 @@ export function RestDock({ clock, upNext, onExpand }: { clock: RestClock; upNext
           </Text>
         ) : null}
       </View>
-      <Text style={[styles.dockAction, { width: 46, color }]}>+15</Text>
+      {width >= ROOM_FOR_MORE ? <Text style={[styles.dockAction, { width: 46, color }]}>+15</Text> : null}
       <Text style={[styles.dockAction, { width: 54, color }]}>Skip</Text>
     </View>
   );
@@ -102,9 +105,51 @@ export function RestDock({ clock, upNext, onExpand }: { clock: RestClock; upNext
       </View>
       {/* The words are drawn above; these take the taps. */}
       <Pressable accessibilityRole="button" accessibilityLabel={`${time} of rest left${upNext ? `. ${upNext.title}, ${upNext.goal}` : ''}. Show it full screen.`} onPress={() => pressOnce(onExpand)} style={{ flex: 1 }} />
-      <Pressable accessibilityRole="button" accessibilityLabel="15 seconds more rest" onPress={() => adjustRest(15)} style={{ width: 46 }} />
+      {width >= ROOM_FOR_MORE ? <Pressable accessibilityRole="button" accessibilityLabel="15 seconds more rest" onPress={() => adjustRest(15)} style={{ width: 46 }} /> : null}
       <Pressable accessibilityRole="button" accessibilityLabel="Skip rest" onPress={() => pressOnce(clearRest)} style={{ width: 60 }} />
     </View>
+  );
+}
+
+/**
+ * What stands at the bottom of a workout: the button for the next thing to do, and while the rest runs its
+ * timer. It has the clock to itself, so the list above isn't drawn again with every tick.
+ */
+export function WorkoutBar({ main, upNext, onExpand }: {
+  /** Null when there is nothing to do yet: an empty workout. */
+  main: { title: string; disabled?: boolean; onPress: () => void } | null;
+  upNext: UpNext | null;
+  onExpand: () => void;
+}) {
+  const clock = useRestClock();
+  if (clock && clock.left > 0) {
+    return (
+      <SessionBar>
+        <RestDock clock={clock} upNext={upNext} onExpand={onExpand} />
+      </SessionBar>
+    );
+  }
+  if (!main) return null;
+  return (
+    <SessionBar>
+      <WorkoutButton {...main} sub={clock ? `Rest over · ${timeText(clock)}` : undefined} />
+    </SessionBar>
+  );
+}
+
+/** A button of the full screen. The white copy of the words has none, so a tap goes through it to the one below. */
+function FaceButton({ live, label, onPress, style, children }: {
+  live: boolean;
+  label: string;
+  onPress: () => void;
+  style: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  if (!live) return <View style={style}>{children}</View>;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={style}>
+      {children}
+    </Pressable>
   );
 }
 
@@ -129,21 +174,20 @@ function Face({ color, clock, of, upNext, live, onShrink, height }: {
   // Four signs fill the screen; "12:30" has five.
   const size = Math.min(140, (width * 0.336 * 4) / time.length);
   const button = (label: string, title: string, onPress: () => void, wide = false) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={!live} onPress={onPress} style={[styles.round, wide && styles.wide, { borderColor: color }]}>
+    <FaceButton live={live} label={label} onPress={onPress} style={[styles.round, wide && styles.wide, { borderColor: color }]}>
       <Text style={[styles.roundText, { color }]}>{title}</Text>
-    </Pressable>
+    </FaceButton>
   );
   return (
     <View style={[styles.face, { height, paddingTop: insets.top + 2, paddingBottom: Math.max(insets.bottom, S.lg) + 10 }]}>
       <View style={styles.faceTop}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back to the workout" disabled={!live} onPress={onShrink} style={styles.corner}>
+        <FaceButton live={live} label="Back to the workout" onPress={onShrink} style={styles.corner}>
           <Ionicons name="chevron-down" size={26} color={color} />
-        </Pressable>
+        </FaceButton>
         {Platform.OS === 'web' ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={settings.restSound ? 'Sound is on. Turn it off.' : 'Sound is off. Turn it on.'}
-            disabled={!live}
+          <FaceButton
+            live={live}
+            label={settings.restSound ? 'Sound is on. Turn it off.' : 'Sound is off. Turn it on.'}
             onPress={() => {
               // The set that started this rest may have been logged with the sound off.
               if (!settings.restSound) armSound();
@@ -151,7 +195,7 @@ function Face({ color, clock, of, upNext, live, onShrink, height }: {
             }}
             style={styles.corner}>
             <Ionicons name={settings.restSound ? 'notifications-outline' : 'notifications-off-outline'} size={22} color={color} />
-          </Pressable>
+          </FaceButton>
         ) : null}
       </View>
       <View style={styles.faceMiddle}>

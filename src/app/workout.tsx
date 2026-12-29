@@ -5,7 +5,6 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Ionicons from '@/components/Icon';
-import { SessionBar } from '@/components/sport/SessionBar';
 import { Button, Check, IconButton, Txt } from '@/components/ui';
 import { Additions } from '@/components/workout/Additions';
 import { ChecklistRow } from '@/components/workout/ChecklistRow';
@@ -14,13 +13,13 @@ import { DoneRow, ExerciseRow, goalText } from '@/components/workout/ExerciseRow
 import { KeepInView } from '@/components/workout/keepInView';
 import { PastFields } from '@/components/workout/PastFields';
 import { QuickAdd } from '@/components/workout/QuickAdd';
-import { RestDock, RestFullScreen, useRestClock, WorkoutButton, type UpNext } from '@/components/workout/RestTimer';
+import { RestFullScreen, WorkoutBar, type UpNext } from '@/components/workout/RestTimer';
 import { useExercisePlan, type ExercisePlan } from '@/components/workout/useExercisePlan';
 import { currentWeekGaps } from '@/components/workout/useSuggestions';
 import { WorkoutName } from '@/components/workout/WorkoutName';
 import { checklist } from '@/data/checklists';
 import { ask } from '@/lib/dialog';
-import { formatClock, formatElapsed, formatKg, plural, setLabels } from '@/lib/format';
+import { formatElapsed, formatKg, plural, setLabels } from '@/lib/format';
 import { DISMISS_KEYBOARD } from '@/lib/keyboard';
 import { confirm, successFeedback, tapFeedback } from '@/lib/platform';
 import type { SetGoal } from '@/lib/progression';
@@ -30,7 +29,7 @@ import type { Workout, WorkoutExercise, WorkoutSet } from '@/lib/types';
 import { useNow } from '@/lib/useNow';
 import { WARMUP_REST_SEC, type WarmupSet } from '@/lib/warmup';
 import type { WeekGaps } from '@/lib/weekGaps';
-import { currentSet, exerciseNumbers, groupsOf, hasSetsLeft, isStopped, isUnusualWeight, nextExercise, resumeAt } from '@/lib/workoutFlow';
+import { currentSet, exerciseNumbers, groupsOf, hasSetsLeft, isStopped, isUnusualWeight, nextExercise, resumeAt, supersetOf } from '@/lib/workoutFlow';
 import { cooldownOf, planWorkoutOf, warmupKindOf, warmupMark, workoutPhaseText } from '@/lib/workoutPlan';
 import { useExerciseLookup } from '@/store/useExerciseLookup';
 import { useStore } from '@/store/useStore';
@@ -61,11 +60,11 @@ export default function WorkoutScreen() {
   const lookup = useExerciseLookup();
   const insets = useSafeAreaInsets();
   const past = !!active?.loggedLater;
-  const now = useNow(1000, !!active && !past);
-  const clock = useRestClock();
 
   // The exercise that is open. Null: the first one with sets left, or none when all are done.
   const [chosen, setChosen] = useState<string | null>(openingExercise);
+  // The set that was tapped to do it before the ones above it.
+  const [chosenSet, setChosenSet] = useState<string | null>(null);
   // Full screen or not, chosen for one rest; the next rest opens as the setting says.
   const [restView, setRestView] = useState<{ startedAt?: number; full: boolean } | null>(null);
   // What the week is missing, as it was when the last set was logged. Every exercise is offered once.
@@ -88,6 +87,16 @@ export default function WorkoutScreen() {
   const index = found >= 0 ? found : past ? -1 : exercises.findIndex(hasSetsLeft);
   const we = exercises[index];
   const plan = useExercisePlan(active, we);
+  /** The set to log now: the one that was tapped, or the first one that isn't done. */
+  const currentOf = (e: WorkoutExercise | undefined) => e?.sets.find((s) => s.id === chosenSet && !s.done) ?? currentSet(e);
+  const current = currentOf(we);
+
+  // The list goes along with what is open: its first exercise stands for a superset.
+  const openCard = we ? exercises[supersetOf(exercises, index)[0]].id : null;
+  const openSet = current?.id;
+  useEffect(() => {
+    void keep.follow(openCard);
+  }, [keep, openCard, openSet]);
 
   if (!active) {
     return (
@@ -107,16 +116,11 @@ export default function WorkoutScreen() {
   const numbers = exerciseNumbers(exercises);
   const sets = workingSets(exercises);
   const doneSets = sets.filter((s) => s.done).length;
-  const elapsed = formatElapsed(now - active.startedAt);
-  const setCount = `${doneSets} of ${plural(sets.length, 'set')}`;
   const nameOf = (e: { exerciseId: string }) => lookup.get(e.exerciseId).name;
 
-  const open = (id: string | null) => {
-    const to = exercises.findIndex((e) => e.id === id);
-    const stays = to >= 0 && groups.find((g) => g.includes(index))?.includes(to);
-    if (stays) keep.showPartner(id!);
-    else keep.followNext();
+  const open = (id: string | null, setId: string | null = null) => {
     setChosen(id);
+    setChosenSet(setId);
   };
 
   const save = () => {
@@ -161,10 +165,7 @@ export default function WorkoutScreen() {
   const onMove = (e: WorkoutExercise, by: -1 | 1) => {
     moveExercise(e.id, by);
     // One that wasn't started is moved to do it later, or sooner: the first one that is left opens.
-    if (!e.sets.some((s) => s.done)) {
-      keep.followNext();
-      setChosen(null);
-    }
+    if (!e.sets.some((s) => s.done)) open(null);
   };
 
   /** A slip of the finger would become a record and next time's goal: 220 kg instead of 22. */
@@ -188,17 +189,15 @@ export default function WorkoutScreen() {
 
   const onLog = async (e: WorkoutExercise, p: ExercisePlan, set: WorkoutSet, goal: SetGoal) => {
     const warmup = set.type === 'warmup';
-    if (missingFrom(p, goal)) return open(e.id);
-    if (!(await isMeant(p, e, goal.weight, warmup))) return;
+    if (missingFrom(p, goal)) return open(e.id, set.id);
+    // A browser only lets a tap switch the sound on, so not after the question.
     if (!past && settings.restTimer && settings.restSound) armSound();
+    if (!(await isMeant(p, e, goal.weight, warmup))) return;
     tapFeedback();
     const seconds = completeSet(e.id, set.id, goal);
     const after = useStore.getState().active?.exercises ?? [];
     const at = after.findIndex((x) => x.id === e.id);
-    if (past) {
-      setChosen(after[at] && currentSet(after[at]) ? e.id : null);
-      return;
-    }
+    if (past) return;
     const next = nextExercise(after, at);
     if (next !== null) {
       rested(e, p, set.id, seconds, warmup);
@@ -222,7 +221,6 @@ export default function WorkoutScreen() {
   };
 
   // What the button at the bottom does: a warm-up set, then the sets, then the next exercise.
-  const current = currentSet(we);
   const at = we && current ? we.sets.indexOf(current) : -1;
   const goal = plan && at >= 0 ? plan.planned[at] : undefined;
   const labels = we ? setLabels(we.sets) : [];
@@ -258,9 +256,7 @@ export default function WorkoutScreen() {
         ? { title: 'Next', goal: nameOf(firstOpen) }
         : null;
 
-  const resting = clock !== null && !past;
-  const full = resting && (restView && restView.startedAt === rest?.startedAt ? restView.full : settings.restFullScreen);
-  const restOver = resting && clock.left <= 0 ? `Rest over · +${formatClock(Math.floor(clock.over))}` : undefined;
+  const full = !!rest && !past && (restView && restView.startedAt === rest.startedAt ? restView.full : settings.restFullScreen);
 
   const phase = active.phase === 'deload' || active.phase === 'learn' ? workoutPhaseText(plans, active).rule : null;
   const planned = !!active.sessionId;
@@ -270,7 +266,7 @@ export default function WorkoutScreen() {
       {/* Behind the timer on the whole screen nothing is read out. */}
       <View style={{ flex: 1 }} aria-hidden={full || undefined}>
         <View style={[styles.header, { paddingTop: insets.top + 2 }]}>
-          <View style={styles.side}>
+          <View style={[styles.side, past && styles.sidePast]}>
             {past ? (
               <Button variant="ghost" size="medium" title="Cancel" onPress={onDiscard} style={{ paddingHorizontal: S.sm }} />
             ) : (
@@ -281,105 +277,103 @@ export default function WorkoutScreen() {
             )}
           </View>
           <View style={styles.middle}>
-            <Text style={styles.time} accessibilityRole={past ? 'header' : undefined}>
-              {past ? 'Past workout' : elapsed}
-            </Text>
+            {past ? <Text style={styles.time} accessibilityRole="header">Past workout</Text> : <Elapsed since={active.startedAt} />}
             {past ? null : (
               <Text style={styles.sub} numberOfLines={1} accessibilityRole="header">
-                {sets.length > 0 ? `${setCount} · ` : ''}
+                {sets.length > 0 ? `${doneSets} of ${plural(sets.length, 'set')} · ` : ''}
                 {active.name}
               </Text>
             )}
           </View>
-          <View style={[styles.side, { justifyContent: 'flex-end' }]}>
+          <View style={[styles.side, { justifyContent: 'flex-end' }, past && styles.sidePast]}>
             {past ? null : <Button size="pill" variant="outline" title="Finish" onPress={onFinish} />}
           </View>
         </View>
         {past ? null : <Segments groups={groups} exercises={exercises} />}
 
-        <ScrollView
-          ref={(l) => keep.attach(l)}
-          style={{ flex: 1 }}
-          contentContainerStyle={styles.list}
-          onLayout={keep.onListLayout}
-          onScroll={keep.onScroll}
-          scrollEventThrottle={32}
-          automaticallyAdjustKeyboardInsets
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode={DISMISS_KEYBOARD}>
-          {past ? <PastFields workout={active} /> : null}
-          {phase || active.gameMode ? <Txt v="small" style={{ paddingVertical: S.sm }}>{phase ?? 'Game mode: fewer sets and an easy effort, so you are fresh to play.'}</Txt> : null}
-          {!planned && !past ? <WorkoutName name={active.name} large /> : null}
-          {warmupKind ? <ChecklistRow list="warmup" checklist={checklist(warmupKind)!} /> : null}
+        <View ref={(v) => keep.attachFrame(v)} style={{ flex: 1 }}>
+          <ScrollView
+            ref={(l) => keep.attachList(l)}
+            style={{ flex: 1 }}
+            contentContainerStyle={styles.list}
+            automaticallyAdjustKeyboardInsets
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={DISMISS_KEYBOARD}>
+            <View ref={(v) => keep.attachStart(v)} />
+            {past ? <PastFields workout={active} /> : null}
+            {phase || active.gameMode ? <Txt v="small" style={{ paddingVertical: S.sm }}>{phase ?? 'Game mode: fewer sets and an easy effort, so you are fresh to play.'}</Txt> : null}
+            {!planned && !past ? <WorkoutName name={active.name} large /> : null}
+            {warmupKind ? <ChecklistRow list="warmup" checklist={checklist(warmupKind)!} /> : null}
 
-          {groups.map((group, g) =>
-            group.includes(index) ? (
-              <View key={exercises[group[0]].id} onLayout={keep.onCardLayout} style={styles.card}>
-                {group.map((i, n) => {
-                  const e = exercises[i];
-                  return (
-                    <View key={`${e.id}:${e.exerciseId}`} style={n > 0 && styles.partner}>
-                      <ExerciseBlock
-                        we={e}
-                        workout={active}
-                        number={numbers[i]}
-                        superset={group.length > 1}
-                        active={i === index}
-                        note={n === 0 && e.group && gym && !e.sets.some((s) => s.done) ? gym.groups[e.group] : null}
-                        onLayout={(l) => keep.onPartnerLayout(e.id, l)}
-                        onActivate={() => open(e.id)}
-                        onLog={(p, s, to) => void onLog(e, p, s, to)}
-                        onWarmup={(p, s) => onWarmup(e, p, s)}
-                        onMoveUp={g > 0 ? () => onMove(e, -1) : null}
-                        onMoveDown={g < groups.length - 1 ? () => onMove(e, 1) : null}
-                      />
-                    </View>
-                  );
-                })}
-              </View>
-            ) : (
-              group.map((i) => (
-                <ClosedExercise
-                  key={exercises[i].id}
-                  we={exercises[i]}
-                  workout={active}
-                  number={numbers[i]}
-                  superset={group.length > 1}
-                  past={past}
-                  onPress={() => open(exercises[i].id)}
-                />
-              ))
-            ),
-          )}
-
-          {exercises.length > 0 ? (
-            <Pressable accessibilityRole="button" onPress={onAdd} style={({ pressed }) => [styles.add, pressed && { opacity: 0.7 }]}>
-              <Ionicons name="add" size={22} color={C.text} style={styles.addIcon} />
-              <Txt v="h2">Add exercise</Txt>
-            </Pressable>
-          ) : null}
-          {!planned && doneSets === 0 ? <QuickAdd workout={active} /> : null}
-          {gaps ? <Additions gaps={gaps} inWorkout={new Set(exercises.map((e) => e.exerciseId))} /> : null}
-          {cooldown && exercises.length > 0 ? <ChecklistRow list="cooldown" checklist={cooldown} /> : null}
-          {planned && !past ? <WorkoutName name={active.name} /> : null}
-          {gym?.shortOnTime && !past && doneSets < sets.length ? <Txt v="caption" style={{ paddingVertical: S.sm }}>{gym.shortOnTime}</Txt> : null}
-          {past ? null : <Button title="Discard workout" variant="danger" onPress={onDiscard} style={{ marginTop: S.md }} />}
-        </ScrollView>
-
-        {main || (resting && !restOver) ? (
-          <SessionBar>
-            {resting && !restOver ? (
-              <RestDock clock={clock} upNext={upNext} onExpand={() => setRestView({ startedAt: rest?.startedAt, full: true })} />
-            ) : (
-              <WorkoutButton {...main!} sub={restOver} />
+            {groups.map((group, g) =>
+              group.includes(index) ? (
+                <View key={exercises[group[0]].id} style={styles.card}>
+                  {group.map((i, n) => {
+                    const e = exercises[i];
+                    return (
+                      <View key={`${e.id}:${e.exerciseId}`} style={n > 0 && styles.partner}>
+                        <ExerciseBlock
+                          we={e}
+                          workout={active}
+                          number={numbers[i]}
+                          superset={group.length > 1}
+                          active={i === index}
+                          current={currentOf(e)}
+                          note={n === 0 && e.group ? gym?.groups[e.group] : null}
+                          attachSet={(v) => keep.attachSet(v)}
+                          onActivate={(setId) => open(e.id, setId)}
+                          onLog={(p, s, to) => void onLog(e, p, s, to)}
+                          onWarmup={(p, s) => onWarmup(e, p, s)}
+                          onClose={past ? () => setChosen(null) : undefined}
+                          onMoveUp={g > 0 ? () => onMove(e, -1) : null}
+                          onMoveDown={g < groups.length - 1 ? () => onMove(e, 1) : null}
+                        />
+                      </View>
+                    );
+                  })}
+                </View>
+              ) : (
+                group.map((i) => (
+                  <View key={exercises[i].id} ref={openCard && exercises[i + 1]?.id === openCard ? (v) => keep.attachAbove(v) : undefined}>
+                    <ClosedExercise
+                      we={exercises[i]}
+                      workout={active}
+                      number={numbers[i]}
+                      superset={group.length > 1}
+                      past={past}
+                      onPress={() => open(exercises[i].id)}
+                    />
+                  </View>
+                ))
+              ),
             )}
-          </SessionBar>
-        ) : null}
+
+            {exercises.length > 0 ? (
+              <Pressable accessibilityRole="button" onPress={onAdd} style={({ pressed }) => [styles.add, pressed && { opacity: 0.7 }]}>
+                <Ionicons name="add" size={22} color={C.text} style={styles.addIcon} />
+                <Txt v="h2">Add exercise</Txt>
+              </Pressable>
+            ) : null}
+            {!planned && doneSets === 0 ? <QuickAdd workout={active} /> : null}
+            {gaps ? <Additions gaps={gaps} inWorkout={new Set(exercises.map((e) => e.exerciseId))} /> : null}
+            {cooldown && exercises.length > 0 ? <ChecklistRow list="cooldown" checklist={cooldown} /> : null}
+            {planned || past ? <WorkoutName name={active.name} /> : null}
+            {gym?.shortOnTime && !past && doneSets < sets.length ? <Txt v="caption" style={{ paddingVertical: S.sm }}>{gym.shortOnTime}</Txt> : null}
+            {past ? null : <Button title="Discard workout" variant="danger" onPress={onDiscard} style={{ marginTop: S.md }} />}
+          </ScrollView>
+        </View>
+
+        <WorkoutBar main={main} upNext={upNext} onExpand={() => setRestView({ startedAt: rest?.startedAt, full: true })} />
       </View>
 
       {full ? <RestFullScreen key={rest?.startedAt} upNext={upNext} onShrink={() => setRestView({ startedAt: rest?.startedAt, full: false })} /> : null}
     </View>
   );
+}
+
+/** How long the workout has been going on. On its own, so the page isn't drawn again every second. */
+function Elapsed({ since }: { since: number }) {
+  return <Text style={styles.time}>{formatElapsed(useNow(1000) - since)}</Text>;
 }
 
 /** An exercise of the list that isn't open. */
@@ -395,6 +389,7 @@ function ClosedExercise({ we, workout, number, superset, past, onPress }: {
   const tickExercise = useStore((s) => s.tickExercise);
   if (!plan) return null;
   const done = !currentSet(we);
+  // In a past workout all keep their sets in view, to tick them.
   if (!past && (done || isStopped(we))) {
     return <DoneRow ex={plan.ex} sets={we.sets} stopped={isStopped(we) ? we.pain : null} onPress={onPress} />;
   }
@@ -445,6 +440,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingLeft: S.sm, paddingRight: S.md, paddingBottom: 2, gap: S.xs },
   // Equal sides keep the clock in the middle of the screen.
   side: { width: 92, flexDirection: 'row', alignItems: 'center' },
+  sidePast: { width: 76 },
   middle: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', gap: 1 },
   time: { ...T.button, fontWeight: '700', color: C.text },
   sub: { fontSize: 12, lineHeight: 16, color: C.textMuted, fontVariant: ['tabular-nums'] },

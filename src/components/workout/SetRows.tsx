@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import Ionicons from '@/components/Icon';
 import { NumInput } from '@/components/NumInput';
@@ -31,7 +31,7 @@ function rirText(rir: number | null): string {
   return rir == null ? '' : `RIR ${rir >= 3 ? '3+' : rir}`;
 }
 
-/** A set that isn't open: done, or to come with its goal in grey. The circle at the end ticks and unticks it. */
+/** A set that isn't open: done, or to come with its goal in grey. Tap it to change it; the circle at the end ticks and unticks it. */
 export function SetRow({
   ex,
   set,
@@ -46,7 +46,7 @@ export function SetRow({
   /** The number of the working set. */
   label: string;
   planned: SetGoal;
-  /** Without it the row has no circle. */
+  /** Missing in a finished workout: there the circle only shows that it was done. */
   onTick?: () => void;
   onOpen: () => void;
   onMenu?: () => void;
@@ -65,6 +65,11 @@ export function SetRow({
           {text}
         </Text>
         {set.done ? <Txt v="small">{rirText(set.rir)}</Txt> : null}
+        {onTick ? null : (
+          <View style={styles.tick}>
+            <Check done={set.done} size={26} />
+          </View>
+        )}
       </Pressable>
       {onTick ? (
         <Pressable
@@ -174,6 +179,9 @@ function BigStepper({
 
 const RIR = [0, 1, 2, 3];
 
+/** An iPhone that shows everything larger is 320 wide: weight and reps don't fit next to each other. */
+const NARROW = 350;
+
 /** The set to log now: weight and reps with steppers, and the reps left in reserve. */
 export function SetEditor({
   ex,
@@ -198,11 +206,12 @@ export function SetEditor({
   onRir: (v: number | null) => void;
   onMenu?: () => void;
 }) {
+  const narrow = useWindowDimensions().width < NARROW;
   return (
     <View style={styles.editor}>
       <View style={styles.editorRow}>
         <SetBadge label={label} now name={label === 'W' ? 'the warm-up set' : `set ${label}`} onPress={onMenu} />
-        <View style={styles.steppers}>
+        <View style={[styles.steppers, narrow && { flexDirection: 'column' }]}>
           {ex.tracking === 'weight_reps' ? (
             <BigStepper
               unit={ex.equipment === 'bodyweight' ? 'kg added' : 'kg'}
@@ -257,8 +266,8 @@ const styles = StyleSheet.create({
   badgeNow: { backgroundColor: C.text, borderColor: C.text },
   badgeText: { ...T.secondary, lineHeight: 16, fontWeight: '700', color: C.text },
   warmup: { paddingBottom: S.sm },
-  warmupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: SIZE.touch, marginBottom: -4 },
-  skip: { height: SIZE.touch, paddingHorizontal: S.sm, marginRight: -S.sm, justifyContent: 'center' },
+  warmupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: SIZE.touch, marginTop: -4 },
+  skip: { height: SIZE.touch, minWidth: SIZE.touch, paddingHorizontal: S.sm, marginRight: -S.sm, justifyContent: 'center' },
   chips: { flexDirection: 'row', gap: 6 },
   chip: { flex: 1, minWidth: 0, height: 48, borderRadius: R.small, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: C.control, alignItems: 'center', justifyContent: 'center' },
   chipNext: { borderColor: C.text },
@@ -267,7 +276,7 @@ const styles = StyleSheet.create({
   editor: { gap: 6, paddingVertical: S.sm },
   editorRow: { flexDirection: 'row', alignItems: 'center' },
   steppers: { flex: 1, flexDirection: 'row', gap: S.sm },
-  stepper: { flex: 1, minWidth: 0, height: SIZE.button, borderRadius: R.control, backgroundColor: C.control, flexDirection: 'row', alignItems: 'center' },
+  stepper: { flexGrow: 1, flexBasis: 0, minWidth: 0, minHeight: SIZE.button, height: SIZE.button, borderRadius: R.control, backgroundColor: C.control, flexDirection: 'row', alignItems: 'center' },
   step: { width: SIZE.touch, height: SIZE.button, borderRadius: R.control, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   stepPressed: { backgroundColor: C.track },
   value: { flex: 1, minWidth: 0, height: SIZE.button, justifyContent: 'center' },

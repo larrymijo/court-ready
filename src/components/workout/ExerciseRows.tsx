@@ -108,7 +108,7 @@ export function DoneRow({ ex, sets, stopped, onPress }: { ex: ExerciseDef; sets:
       <View style={styles.check}>
         <Check done={!stopped} />
       </View>
-      <Text style={styles.doneName} numberOfLines={1}>
+      <Text style={styles.doneName} numberOfLines={2}>
         {ex.name}
       </Text>
       <Txt v="small" numberOfLines={1} style={styles.doneSets}>
@@ -140,10 +140,10 @@ const styles = StyleSheet.create({
   name: { ...T.rowTitle, color: C.text },
   sets: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
   // The boxes of all exercises start in the same place.
-  weight: { minWidth: 58 },
+  weight: { minWidth: 58, marginRight: S.xs },
   tag: { marginLeft: 'auto' },
-  done: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: S.md },
-  check: { width: 30, alignItems: 'center' },
+  done: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: S.sm },
+  check: { width: 30, marginRight: S.xs, alignItems: 'center' },
   doneName: { ...T.body, flex: 1, fontWeight: '600', color: C.textMuted },
   doneSets: { flexShrink: 0, maxWidth: '50%' },
 });

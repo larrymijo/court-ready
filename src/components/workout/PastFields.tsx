@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { PickerBox } from '@/components/sport/PickerField';
 import { Sheet, Txt } from '@/components/ui';
@@ -42,9 +42,9 @@ export function PastFields({ workout }: { workout: Workout }) {
     <View style={styles.fields}>
       <Field label="Workout" value={workout.name} onPress={() => setSheet('workout')} />
       <View style={styles.row}>
-        <PickerBox kind="date" label="Day" text={formatDate(workout.startedAt)} value={date} max={todayISO()} onChange={(day) => setTime(day, time)} style={{ flex: 1.35 }} />
-        <PickerBox kind="time" label="Start" text={time} value={time} onChange={(clock) => setTime(date, clock)} style={{ flex: 1 }} />
-        <Field label="Length" value={`${minutes} min`} onPress={() => setSheet('length')} />
+        <PickerBox kind="date" label="Day" text={formatDate(workout.startedAt)} value={date} max={todayISO()} onChange={(day) => setTime(day, time)} style={styles.day} />
+        <PickerBox kind="time" label="Start" text={time} value={time} onChange={(clock) => setTime(date, clock)} style={styles.start} />
+        <Field label="Length" value={`${minutes} min`} onPress={() => setSheet('length')} style={styles.length} />
       </View>
       <Sheet
         visible={sheet === 'workout'}
@@ -66,9 +66,9 @@ export function PastFields({ workout }: { workout: Workout }) {
   );
 }
 
-function Field({ label, value, onPress }: { label: string; value: string; onPress: () => void }) {
+function Field({ label, value, onPress, style }: { label: string; value: string; onPress: () => void; style?: ViewStyle }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}. Tap to change.`} onPress={onPress} style={({ pressed }) => [styles.field, pressed && { opacity: 0.7 }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}. Tap to change.`} onPress={onPress} style={({ pressed }) => [styles.field, style, pressed && { opacity: 0.7 }]}>
       <Txt v="small" style={{ fontSize: 12, lineHeight: 16 }}>{label}</Txt>
       <Text style={styles.value} numberOfLines={1}>{value}</Text>
     </Pressable>
@@ -77,7 +77,11 @@ function Field({ label, value, onPress }: { label: string; value: string; onPres
 
 const styles = StyleSheet.create({
   fields: { gap: S.sm, paddingTop: S.xs, paddingBottom: 10 },
-  row: { flexDirection: 'row', gap: S.sm },
-  field: { flex: 1, minHeight: 58, borderRadius: R.control, backgroundColor: C.control, paddingHorizontal: 14, justifyContent: 'center' },
+  // On a narrow phone the length goes to a line of its own.
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },
+  day: { flexGrow: 1.6, flexBasis: 118 },
+  start: { flexGrow: 1, flexBasis: 80 },
+  length: { flexGrow: 1, flexBasis: 92 },
+  field: { minHeight: 58, borderRadius: R.control, backgroundColor: C.control, paddingHorizontal: S.md, justifyContent: 'center' },
   value: { ...T.rowTitle, color: C.text },
 });

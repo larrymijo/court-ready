@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import Ionicons from '@/components/Icon';
 import { MovementPreview } from '@/components/MovementLoop';
 import { Button, Chip, IconButton, Row, Sheet, Txt, fieldStyle, type SheetAction } from '@/components/ui';
+import { CorrectSetSheet } from '@/components/workout/CorrectSetSheet';
 import { NumberBadge } from '@/components/workout/ExerciseRows';
 import { PainPicker, painTone } from '@/components/workout/PainPicker';
 import { SetEditor, SetRow, WarmupChips, type WarmupChip } from '@/components/workout/SetRows';
@@ -20,17 +21,19 @@ import { isWorkingSet } from '@/lib/stats';
 import { easierSwaps, swapsFor, TOP_SWAPS } from '@/lib/suggest';
 import type { Workout, WorkoutExercise, WorkoutSet } from '@/lib/types';
 import type { WarmupSet } from '@/lib/warmup';
-import { currentSet, isStopped, PAIN_CAREFUL, PAIN_STOP } from '@/lib/workoutFlow';
+import { isStopped, PAIN_CAREFUL, PAIN_STOP } from '@/lib/workoutFlow';
 import { planItemOf, planWorkoutOf } from '@/lib/workoutPlan';
-import { useStore } from '@/store/useStore';
+import { useStore, type SetCorrection } from '@/store/useStore';
 import { C, R, S, T } from '@/theme';
 
 /** What can be done with an open exercise. */
 export interface BlockActions {
-  /** Makes it the exercise that the button at the bottom logs. */
-  onActivate: () => void;
+  /** Makes it the exercise that the button at the bottom logs, with this set or its first open one. */
+  onActivate: (setId?: string) => void;
   onLog: (plan: ExercisePlan, set: WorkoutSet, planned: SetGoal) => void;
   onWarmup: (plan: ExercisePlan, set: WarmupSet) => void;
+  /** In a past workout a tap on the name closes it again. */
+  onClose?: () => void;
   /** Null at the top of the list. */
   onMoveUp: (() => void) | null;
   /** Null at the end of the list. */
@@ -47,8 +50,8 @@ export function ExerciseBlock({
   number,
   superset,
   active,
+  current,
   note,
-  onLayout,
   ...actions
 }: {
   we: WorkoutExercise;
@@ -58,17 +61,16 @@ export function ExerciseBlock({
   superset: boolean;
   /** The one to do now. In a superset the partners take turns. */
   active: boolean;
-  /** Instructions of its superset, for the first partner. */
+  /** Its set to log now. */
+  current: WorkoutSet | undefined;
+  /** How its superset goes, for the first partner. */
   note?: string | null;
-  onLayout?: (e: LayoutChangeEvent) => void;
+  /** Takes the view of the set to do now, to keep it on the screen. */
+  attachSet: (view: View | null) => void;
 } & BlockActions) {
   const plan = useExercisePlan(workout, we);
   if (!plan) return null;
-  return (
-    <View onLayout={onLayout}>
-      <Block we={we} workout={workout} number={number} superset={superset} active={active} note={note} plan={plan} {...actions} />
-    </View>
-  );
+  return <Block we={we} workout={workout} number={number} superset={superset} active={active} current={current} note={note} plan={plan} {...actions} />;
 }
 
 function Block({
@@ -77,14 +79,17 @@ function Block({
   number,
   superset,
   active,
+  current,
   note,
   plan,
+  attachSet,
   onActivate,
   onLog,
   onWarmup,
+  onClose,
   onMoveUp,
   onMoveDown,
-}: Omit<Parameters<typeof ExerciseBlock>[0], 'onLayout'> & { plan: ExercisePlan }) {
+}: Parameters<typeof ExerciseBlock>[0] & { plan: ExercisePlan }) {
   const { ex, last, otherRangeSince, targets, planned, warmups } = plan;
   const ctx = useSuggestContext(workout);
   const plans = useStore((s) => s.plans);
@@ -104,6 +109,7 @@ function Block({
   const [menu, setMenu] = useState(false);
   const [swapMenu, setSwapMenu] = useState(false);
   const [setMenuFor, setSetMenuFor] = useState<string | null>(null);
+  const [changing, setChanging] = useState<string | null>(null);
   const [painOpen, setPainOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(we.note.length > 0);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -113,13 +119,12 @@ function Block({
   const target = we.target;
   const pair = getMovementPair(ex.id);
   const cue = planItemOf(planWorkoutOf(plans, workout), we)?.cue;
-  const current = currentSet(we);
   const labels = setLabels(we.sets);
   const working = we.sets.filter((s) => s.type === 'normal');
   const pain = we.pain;
   const stopped = isStopped(we);
-  // The sets of the other partners stay closed until it is their turn.
-  const open = active && (!stopped || logAnyway) ? current : undefined;
+  // The sets of the other partners stay closed until it is their turn. A past workout has no set to do now.
+  const open = active && !past && (!stopped || logAnyway) ? current : undefined;
 
   // Today's rating counts; until there is one, last time's does.
   const lastPain = ctx.last.get(ex.id)?.pain ?? null;
@@ -175,7 +180,8 @@ function Block({
           onPress: () => toggleSetType(we.id, menuSet.id),
         },
         { label: 'Add a set', icon: 'add', onPress: () => addSet(we.id) },
-        { label: 'Remove this set', icon: 'trash-outline', destructive: true, onPress: () => removeSet(we.id, menuSet.id) },
+        // The only one goes with the exercise, from the menu above.
+        ...(we.sets.length > 1 ? [{ label: 'Remove this set', icon: 'trash-outline' as const, destructive: true, onPress: () => removeSet(we.id, menuSet.id) }] : []),
       ]
     : [];
 
@@ -196,9 +202,17 @@ function Block({
   ];
   const openWarmup = open?.type === 'warmup' ? open : undefined;
 
-  const reopen = (set: WorkoutSet) => {
+  const tick = (set: WorkoutSet, goal: SetGoal) => {
+    if (!set.done) return onLog(plan, set, goal);
     onActivate();
-    if (set.done) uncompleteSet(we.id, set.id);
+    uncompleteSet(we.id, set.id);
+  };
+  const changed = we.sets.find((s) => s.id === changing);
+  const saveChange = (set: WorkoutSet, values: SetCorrection) => {
+    setChanging(null);
+    // The sets after it are lifted with the same weight, as far as they aren't done.
+    if (!set.done) setWeightFrom(we.id, set.id, values.weight);
+    updateSet(we.id, set.id, { ...values, done: true });
   };
 
   const painPicker = (
@@ -216,9 +230,9 @@ function Block({
         </View>
         <Pressable
           accessibilityRole="button"
-          aria-expanded={detailsOpen}
-          accessibilityLabel={`${ex.name}. ${detailsOpen ? 'Hide' : 'Show'} the details.`}
-          onPress={() => setDetailsOpen(!detailsOpen)}
+          aria-expanded={onClose ? true : detailsOpen}
+          accessibilityLabel={`${ex.name}. ${onClose ? 'Close' : detailsOpen ? 'Hide the details' : 'Show the details'}.`}
+          onPress={onClose ?? (() => setDetailsOpen(!detailsOpen))}
           style={({ pressed }) => [styles.title, pressed && { opacity: 0.7 }]}>
           <Text role="heading" aria-level={2} style={styles.name}>
             {ex.name}
@@ -248,13 +262,12 @@ function Block({
               </Txt>
             ) : null}
             {ex.kind === 'standard' && ex.dose ? <Txt v="small">{ex.dose}</Txt> : null}
+            {note ? <Txt v="small">{note}</Txt> : null}
             {targets && !reason ? <Txt v="small">{targets.reason}</Txt> : null}
             <Button variant="ghost" title="How to do it" iconRight="chevron-forward" onPress={() => router.push(`/exercise/${ex.id}`)} style={styles.howTo} />
           </View>
         </View>
       ) : null}
-
-      {note && !stopped ? <Txt v="small" style={{ paddingBottom: S.xs }}>{note}</Txt> : null}
 
       {stopped ? (
         <View style={styles.alert}>
@@ -310,7 +323,7 @@ function Block({
         if (s.type === 'warmup') return null;
         if (s.id === open?.id) {
           return (
-            <View key={s.id}>
+            <View key={s.id} ref={attachSet}>
               <SetEditor
                 ex={ex}
                 set={s}
@@ -333,8 +346,8 @@ function Block({
             set={s}
             label={labels[i]}
             planned={planned[i]}
-            onTick={() => (s.done ? reopen(s) : onLog(plan, s, planned[i]))}
-            onOpen={() => reopen(s)}
+            onTick={() => tick(s, planned[i])}
+            onOpen={() => (s.done || past ? setChanging(s.id) : onActivate(s.id))}
             onMenu={() => setSetMenuFor(s.id)}
           />
         );
@@ -382,6 +395,20 @@ function Block({
           ) : null}
         </View>
       </Sheet>
+      {changed ? (
+        <CorrectSetSheet
+          key={changed.id}
+          ex={ex}
+          set={{ ...changed, ...planned[we.sets.indexOf(changed)] }}
+          title={`${ex.name}, ${changed.type === 'warmup' ? 'warm-up' : `set ${labels[we.sets.indexOf(changed)]}`}`}
+          onSave={(values) => saveChange(changed, values)}
+          onDelete={we.sets.length > 1 ? () => {
+            setChanging(null);
+            removeSet(we.id, changed.id);
+          } : undefined}
+          onClose={() => setChanging(null)}
+        />
+      ) : null}
       <Sheet visible={!!menuSet} title={menuSet ? (menuSet.type === 'warmup' ? 'Warm-up set' : `Set ${labels[we.sets.indexOf(menuSet)]}`) : ''} actions={setActions} onClose={() => setSetMenuFor(null)} />
     </>
   );
@@ -393,7 +420,7 @@ const styles = StyleSheet.create({
   name: { fontSize: 17, lineHeight: 24, fontWeight: '700', letterSpacing: -0.17, color: C.text },
   // The dots stand level with the name.
   more: { marginTop: -9, marginRight: -S.sm },
-  details: { flexDirection: 'row', gap: S.md, paddingBottom: S.sm },
+  details: { flexDirection: 'row', alignItems: 'flex-start', gap: S.md, paddingTop: 6 },
   howTo: { alignSelf: 'flex-start', paddingHorizontal: 0 },
   // Pain 4+ is the one place besides delete where the app uses red.
   alert: { borderWidth: 1, borderColor: C.danger, borderRadius: R.button, paddingTop: S.sm, paddingBottom: 6, paddingHorizontal: 14, gap: S.md, marginVertical: S.sm },

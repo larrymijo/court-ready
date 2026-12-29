@@ -3,7 +3,7 @@
 // which shows the browser's own date and time inputs.
 import { StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { C, R, SIZE, T } from '@/theme';
+import { C, R, S, SIZE, T } from '@/theme';
 
 export interface PickerFieldProps {
   kind: 'date' | 'time';
@@ -51,7 +51,7 @@ export function PickerBox({ kind, label, value, onChange, style }: PickerBoxProp
 }
 
 const pickerBoxStyles = StyleSheet.create({
-  box: { minHeight: 58, borderRadius: R.control, backgroundColor: C.control, paddingHorizontal: 14, justifyContent: 'center' },
+  box: { minHeight: 58, borderRadius: R.control, backgroundColor: C.control, paddingHorizontal: S.md, justifyContent: 'center' },
   label: { fontSize: 12, lineHeight: 16, color: C.textMuted },
   value: { ...T.rowTitle, color: C.text },
 });
