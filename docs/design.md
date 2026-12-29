@@ -39,7 +39,7 @@ The body map has six greys, from no sets to the muscle trained most: `#232323`, 
 
 **The top of the screen:** a screen leaves the safe-area inset free and nothing else; the app makes that inset right for an iPhone's home screen (`src/lib/homeScreen.ts`). An icon added since version 1.1.1 starts below a solid status bar. An older one is drawn behind it: a black strip covers the status bar, and 30 more points stay free, because iOS 26 blurs them. Nothing may cover that strip, a full-screen white timer included.
 
-**Touch:** every target at least 44 px. Primary button 56 px tall, pinned to the bottom with the safe-area inset. Stepper buttons 44 px. The web app ignores `hitSlop`, so the area that takes the tap must itself measure 44 px.
+**Touch:** every target at least 44 px. Primary button 56 px tall, pinned to the bottom with the safe-area inset; 72 px in a workout, as tall as the timer that takes its place. Stepper buttons 44 px. Under 350 px of width, weight and reps stand below each other. The web app ignores `hitSlop`, so the area that takes the tap must itself measure 44 px.
 
 **Meaning without colour**
 
@@ -50,7 +50,10 @@ The body map has six greys, from no sets to the muscle trained most: `#232323`, 
 | Suggested, not entered yet | Grey number |
 | Gym day, sport day | Filled dot, ring; a dot in a ring for both |
 | Planned: not done, still to come | Short line; dark dot or ring |
-| Warm-up set | Outlined "W" badge |
+| Warm-up set | A small box in one row, the next one with a white edge; once all are done, a line with an outlined "W" badge |
+| The exercise and the set to do now | White badge |
+| Reps in reserve that today doesn't ask for | Grey number |
+| Time left to rest | A white field that empties, the words on it black |
 | Suggested exercise | Two lines under its name: why, then a fainter one with your history |
 | Added, not done yet | Grey part of the bar next to the white one |
 | Superset partner | Outlined exercise badge ("5a"); a straight set's badge is filled |
@@ -62,6 +65,19 @@ The body map has six greys, from no sets to the muscle trained most: `#232323`, 
 | Up or down | Sign and number, never red or green |
 | Chart series | White line or bar; grey for reference, targets, sessions that were light on purpose, and the single measurements behind an average |
 | Sports on a chart | Always the same: volleyball white, basketball grey, running outlined, football outlined with a dot |
+
+**A workout is one list** (`src/components/workout/`). The same lines are used while training, for a past workout and for a finished one.
+
+| Line | Looks like |
+|---|---|
+| Still to come | Number in a grey badge, name, weight, and a grey box with the reps of every set |
+| Open | A card on `surface`. Its sets are lines of 46 px; the set to do now has steppers for weight and reps, and the reps in reserve |
+| Done | A white check, the name in `textMuted` and its sets: 48 px |
+| Done, in a past or finished workout | As still to come, with white boxes |
+
+One card is open at a time, and a superset opens as one. The list moves by itself only when another exercise opens or the set to do now is out of view. The first line is the warm-up, the last lines are "Add exercise", what the week is missing, and the cool-down. What a line can't show stands behind a tap on the name (target, cue, photo) or in its menu.
+
+**The rest** takes the place of the button at the bottom, so the list stays in view. A tap shows it on the whole screen, where the field empties from top to bottom. The words are drawn twice, white on black and black on white, and only the lower copy has buttons. At zero the button is back, with the time since then as its second line; the whole screen says "Go".
 
 **Charts:** few columns stand in equal slots, more reach from edge to edge, and past about 13 weeks they scroll sideways, open at the latest and say so underneath. Numbers stand on the chart only where they are read: the ends of a line, the top of a bar. Every chart says what it shows to a screen reader.
 

@@ -2,7 +2,7 @@
 
 The plan in use since 28 Dec 2026. The first roadmap ([polish-plan.md](polish-plan.md)) is finished: phases 0 to 10 are live and phase 11 was dropped. That file stays as it is, because the code refers to its rules by phase and section.
 
-**Status on 28 Dec 2026.** Step 1 is on the beta copy (version 1.1.0, commit 6959f75). The owner tried it: everything works except the fit on the iPhone's home screen, which version 1.1.1 corrects. Step 2 is drawn and waits for approval. Step 3 waits for a decision.
+**Status on 29 Dec 2026.** Step 1 is on the beta copy (version 1.1.1). The owner tried 1.1.0: everything works, and the fit on the iPhone's home screen was corrected after that. Step 2 is built (version 1.2.0) and waits for the OK for the beta copy. Step 3 waits for a decision.
 
 ## What you asked for and where it lands
 
@@ -22,7 +22,7 @@ The plan in use since 28 Dec 2026. The first roadmap ([polish-plan.md](polish-pl
 | Step | What you get | Size | Needs | Changes saved data |
 |---|---|---|---|---|
 | 1. Safe and correct | Your data is protected, advice is right, search finds things, workouts can be added to and corrected | Large | | No |
-| 2. The workout on one page | Every exercise and set in one list, a new timer, warm-up sets built in, past workouts | Large | Drawings approved | Yes, a little |
+| 2. The workout on one page | Every exercise and set in one list, a new timer, warm-up sets built in, past workouts | Large | | Yes, one setting |
 | 3. The rest timer on the lock screen | An iPhone app with a countdown on the locked phone, a notification and a vibration | Large | Your decision, an Apple developer account | No, it moves with a backup |
 | 4. Simpler screens | Fewer words and one clear action on every screen | Medium | 2 | No |
 | 5. Photos | A photo loop for the exercises you do | Medium | | No |
@@ -74,15 +74,20 @@ Done when: every point has a test, and the audit's experiments (full storage, un
 
 ## Step 2. The workout on one page
 
-Drawn on the canvas, row "Plan 2 · the workout on one page". Proposed rules, to approve with the drawings:
+Drawn on the canvas, row "Plan 2 · the workout on one page", agreed on 28 Dec 2026 and built after it.
 
+**The page**
 - **One list.** Every exercise with all its sets. The exercise you are doing is open, finished ones fold to one line, the next ones show their sets. Tap any of them to open it. A superset opens as one, and its sets alternate.
-- **One tap to log.** The button at the bottom logs the next set as planned, as now. The circle of any set does too.
+- **One tap to log.** The button at the bottom logs the next set as planned. The circle of any set does too.
+- **Every set can be changed.** A set still to come opens when you tap it. A done one opens in a small sheet and stays done, so the reps in reserve can be added after logging.
+- **The set to do now stays in view.** The list moves along with it, also after you scrolled ahead.
 - **The warm-up checklist** is the first line and **the cool-down** the last. After the last set, the short additions for muscles below plan stand there too.
-- **Add exercise** is at the end of the list, always. Swap, add a set, move and remove are in the exercise's menu, with pain and notes.
+- **Add exercise** is at the end of the list and in the header, always. Swap, add a set, move and remove are in the exercise's menu, with pain and notes. The target, the cue and the photo are behind a tap on its name.
 - **An empty workout** opens with the search and what you do often. One tap adds an exercise, with its sets and weight filled in.
-- **The timer** takes the button's place while you rest, so the list stays in view. A white field empties as the time passes. Tap it for the full screen, which works the same way and can be read from the floor. At zero it turns white, says "Go" and shows the next set.
-- **Warm-up sets** stand in one row above the first set, already filled in, and follow the working weight when you change it. They come before the first heavy lift of a muscle. The heavier the lift, the more steps:
+
+**The timer** takes the button's place while you rest, so the list stays in view. A white field empties as the time passes. Tap it for the whole screen, which works the same way and can be read from the floor; a setting opens it like that every time. At zero the button is back and says how long the rest is over. The whole screen says "Go" and shows the next set.
+
+**Warm-up sets** stand in one row above the first set, already filled in, and follow the working weight when you change it. They come before the first heavy lift of a muscle. The heavier the lift, the more steps:
 
 | Working weight | Warm-up sets |
 |---|---|
@@ -93,9 +98,13 @@ Drawn on the canvas, row "Plan 2 · the workout on one page". Proposed rules, to
 | Dumbbells, machines, cables | 50% × 10 · 70% × 5 · 85% × 2 |
 | The next heavy lift for another muscle | 60% × 6 · 80% × 3 |
 
-- Weights are rounded to what the equipment has. The rest after a warm-up set is one minute. Warm-up sets never count as hard sets. "Skip" removes them.
-- **A past workout** can be added with its date, in the same list, without a timer. It is marked as added later, which is the change to saved data.
-- **A finished workout** opens in the same list to correct it: exercises and sets can be added too.
+Weights are rounded to what the equipment has. The rest after a warm-up set is one minute. Warm-up sets never count as hard sets. "Skip" removes them.
+
+**Before and after**
+- **A past workout** is added from the history, in the same list, without a timer. It starts with the planned workout that is most likely missing, at your usual time: tick what you did, change what was different. It is compared with what came before it, counts in its own week, and is marked as added later.
+- **A finished workout** opens in the same list to correct it: exercises and sets can be added too. Records are worked out again.
+
+**Saved data** goes to version 9. The upgrade changes one thing: the rest timer no longer opens on the whole screen by itself. Everything else stays as it was.
 
 Done when: you can train a whole session, supersets and an added exercise included, without leaving the page.
 
@@ -161,7 +170,7 @@ Done when: every exercise in the plans you use has a loop, or a note why there i
 ## How the work runs
 
 - New screens are drawn on the [design canvas](https://claude.ai/artifact/2C6G8CAQJLNT8wrDwTv3LU) and agreed before they are built.
-- Every step passes `npm run lint`, `npm run typecheck`, `npm test` and `npm run test:browser`, and a check against [design.md](design.md) at 390 × 844.
+- Every step passes `npm run lint`, `npm run typecheck`, `npm test` and `npm run test:browser`, and a check against [design.md](design.md) at 393 × 852, the owner's iPhone.
 - A step goes to `beta` first, then to `main` after you have trained with it. Neither is pushed without your OK.
 - Export a backup before a release. Afterwards the CI and Pages runs are checked and the published app is opened.
 - A change to the shape of saved data follows section 11 of the [first roadmap](polish-plan.md): a tested upgrade, old fields kept for a release, a rehearsal on the beta copy. The names listed there never change.

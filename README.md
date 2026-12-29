@@ -8,9 +8,10 @@ It's built with Expo (React Native and TypeScript).
 
 <p>
   <img src="docs/screenshots/today.png" width="200" alt="Today: week of the plan, the week's days and today's session" />
-  <img src="docs/screenshots/workout.png" width="200" alt="Logging a workout: last time, today's target and the next set" />
+  <img src="docs/screenshots/workout.png" width="200" alt="A workout on one page: warm-up sets, the set to do now and every exercise still to come" />
+  <img src="docs/screenshots/timer.png" width="200" alt="The rest timer in the place of the Log button, with what comes next" />
   <img src="docs/screenshots/swap.png" width="200" alt="Swapping an exercise: the best matches first, each with a reason" />
-  <img src="docs/screenshots/end.png" width="200" alt="After the last set: extra sets for two muscles that are below plan this week" />
+  <img src="docs/screenshots/end.png" width="200" alt="After the last set: an extra exercise for a muscle that is below plan this week, and the cool-down" />
   <img src="docs/screenshots/routine.png" width="200" alt="A workout of the plan with targets and coaching cues" />
   <img src="docs/screenshots/exercise.png" width="200" alt="Exercise technique: setup, how to do it, what to avoid" />
   <img src="docs/screenshots/progress.png" width="200" alt="Progress: totals, most trained muscles and training days" />
@@ -44,11 +45,14 @@ a short sound, and the screen stays on during a workout.
 
 **Train**
 
-- The next set is filled in, so a set that goes as planned is one tap. Every target comes with its reason: a rep more,
-  more weight once every set reached the top of the range, less after two sessions under it or three weeks away.
+- The whole workout stands on one page: what is done, the set to do now and everything still to come. The next set is
+  filled in, so a set that goes as planned is one tap.
+- Every target comes with its reason: a rep more, more weight once every set reached the top of the range, less after
+  two sessions under it or three weeks away.
 - An exercise that two workouts train in different rep ranges has a weight for each.
-- A rest timer that remembers a changed rest for each exercise, warm-up sets worked out from your working weight, and
-  warm-up and cool-down checklists.
+- Warm-up sets before heavy lifts, worked out from your working weight, with more steps for a heavier barbell.
+- A rest timer in the place of the Log button, or on the whole screen to read it from the floor. It remembers a changed
+  rest for each exercise.
 - A pain rating for each exercise. At 4 or more it says to stop and lists what is easier on the joint that hurts.
 - Swaps that say why, and after the last set up to three short additions for muscles that would end the week below plan.
 - Add any exercise at any time. The search knows plurals, short forms (RDL, OHP), other names and typing errors.
@@ -58,7 +62,8 @@ a short sound, and the screen stays on during a workout.
 
 **Look back**
 
-- Every workout with its volume, duration and records. A set can be corrected or deleted afterwards.
+- Every workout with its volume, duration and records. Sets and exercises can be corrected, added and deleted
+  afterwards, and a workout you did without the app can be entered later.
 - A daily check-in on one sheet: weight, sleep, calories, protein and steps, with your own meals as one-tap buttons.
 - Progress in five views over one period: overview, muscles (a body map, and every muscle against the plan), lifts,
   body and sports.
@@ -103,7 +108,7 @@ code. If the phone can't reach the computer, use `npx expo start --tunnel`.
 src/
   app/          Screens (Expo Router: every file is a route)
     (tabs)/     Today, Plan, Progress, Library (exercises, sports and the guide)
-    workout.tsx The live workout
+    workout.tsx The workout in progress, or one entered afterwards
     plans/      Plans and the plan editor
   components/   UI pieces
   data/         Exercises, example plans, search words, checklists and the guide
