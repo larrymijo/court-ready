@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import type { WorkoutExercise, WorkoutSet } from '@/lib/types';
-import { exerciseNumbers, groupsOf, hasSetsLeft, isStopped, moveExercises, nextExercise, plannedSets, resumeAt, supersetOf } from '@/lib/workoutFlow';
+import { exerciseNumbers, groupsOf, hasSetsLeft, isStopped, missingFrom, moveExercises, nextExercise, plannedSets, resumeAt, supersetOf, usualWeight } from '@/lib/workoutFlow';
 
 /** "x" done, "o" open, "w" open warm-up, "W" done warm-up. */
 function ex(marks: string, group?: string, exerciseId = 'incline'): WorkoutExercise {
@@ -110,5 +110,23 @@ describe('the exercises as they stand on the page', () => {
     // The first one can't go up, the last one can't go down.
     expect(moveExercises(list, 0, -1)).toBe(list);
     expect(moveExercises(list, 6, 1)).toBe(list);
+  });
+});
+
+describe('before a set is logged', () => {
+  it('a weighted lift needs its weight, and every set its reps', () => {
+    const lift = { tracking: 'weight_reps', equipment: 'dumbbell' } as const;
+    expect(missingFrom(lift, { weight: null, reps: 8 })).toBe('Enter the weight');
+    expect(missingFrom(lift, { weight: 20, reps: null })).toBe('Enter the reps');
+    expect(missingFrom(lift, { weight: 20, reps: 0 })).toBe('Enter the reps');
+    // An empty machine is fine.
+    expect(missingFrom(lift, { weight: 0, reps: 8 })).toBeNull();
+    expect(missingFrom({ ...lift, equipment: 'bodyweight' }, { weight: null, reps: 8 })).toBeNull();
+    expect(missingFrom({ ...lift, tracking: 'reps' }, { weight: null, reps: 8 })).toBeNull();
+  });
+
+  it('its weight is compared with the heaviest set there is', () => {
+    expect(usualWeight([{ weight: 20 }, { weight: 26 }, { weight: null }])).toBe(26);
+    expect([usualWeight([]), usualWeight([{ weight: null }, { weight: 0 }])]).toEqual([null, null]);
   });
 });

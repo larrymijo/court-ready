@@ -85,9 +85,11 @@ export function warmupSets(
 /**
  * The warm-up sets still to do. None once a real set is done, when they were skipped, or while the
  * exercise has warm-up sets of its own waiting. What was done counts by number, so a weight that was
- * changed halfway doesn't start the ladder again.
+ * changed halfway doesn't start the ladder again, and only heavier steps follow, so a step that was
+ * skipped isn't asked for afterwards.
  */
 export function warmupsLeft(we: Pick<WorkoutExercise, 'sets' | 'skipWarmup'>, ladder: readonly WarmupSet[]): WarmupSet[] {
   if (we.skipWarmup || we.sets.some((s) => (s.type === 'warmup' ? !s.done : s.done))) return [];
-  return ladder.slice(we.sets.filter((s) => s.type === 'warmup').length);
+  const done = we.sets.filter((s) => s.type === 'warmup').map((s) => s.weight ?? 0);
+  return ladder.slice(done.length).filter((step) => step.weight > Math.max(0, ...done));
 }

@@ -74,6 +74,12 @@ describe('the warm-up sets still to do', () => {
     expect(warmupsLeft({ sets: sets('WWooo') }, heavier).map((s) => s.weight)).toEqual([72.5, 90, 107.5]);
   });
 
+  it('leave out what was skipped: after the third step comes the fourth', () => {
+    const did = (weight: number) => ({ sets: [{ ...sets('W')[0], weight }, ...sets('ooo')] });
+    expect(warmupsLeft(did(55), ladder).map((s) => s.weight)).toEqual([67.5]);
+    expect(warmupsLeft(did(20), ladder).map((s) => s.weight)).toEqual([40, 55, 67.5]);
+  });
+
   it('are none once a real set is done, when skipped, or with warm-up sets of its own waiting', () => {
     expect([left('xoo'), left('ooo', true), left('Wwooo')]).toEqual([[], [], []]);
   });

@@ -1,6 +1,6 @@
 // The order of a workout in progress: which set is next, and which exercise comes after it.
 import type { SetGoal } from '@/lib/progression';
-import type { WorkoutExercise, WorkoutSet } from '@/lib/types';
+import type { ExerciseDef, WorkoutExercise, WorkoutSet } from '@/lib/types';
 
 /** From the guide's pain rules: 3 is a dull ache to be careful with, 4 or more means stop. */
 export const PAIN_CAREFUL = 3;
@@ -85,6 +85,17 @@ export function nextExercise(
 export function isUnusualWeight(weight: number | null, usual: number | null, step: number, warmup = false): boolean {
   if (!weight || !usual || Math.abs(weight - usual) <= Math.max(6, 3 * step)) return false;
   return weight >= usual * 1.6 || (!warmup && weight <= usual * 0.4);
+}
+
+/** The heaviest of these sets: what a new weight is compared with. Null when none had a weight. */
+export function usualWeight(sets: readonly Pick<WorkoutSet, 'weight'>[]): number | null {
+  return Math.max(0, ...sets.map((s) => s.weight ?? 0)) || null;
+}
+
+/** What has to be entered before a set can be logged. A weighted lift needs its weight; 0 is fine for an empty machine. */
+export function missingFrom(ex: Pick<ExerciseDef, 'tracking' | 'equipment'>, { weight, reps }: SetGoal): string | null {
+  if (ex.tracking === 'weight_reps' && ex.equipment !== 'bodyweight' && weight == null) return 'Enter the weight';
+  return reps ? null : 'Enter the reps';
 }
 
 /** Where a workout opens: the exercise logged last if it goes on, or null for the start page. */
