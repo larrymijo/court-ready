@@ -3,13 +3,13 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import Ionicons from '@/components/Icon';
-import { CorrectSetSheet } from '@/components/history/CorrectSetSheet';
 import { SportSessionView } from '@/components/history/SportSessionView';
 import { BOTTOM_BAR_SPACE, BottomBar, Button, Row, Screen, Tag, Txt } from '@/components/ui';
+import { CorrectSetSheet } from '@/components/workout/CorrectSetSheet';
 import { ExerciseRow, NumberBadge } from '@/components/workout/ExerciseRows';
 import { painTone } from '@/components/workout/PainPicker';
 import { SetRow } from '@/components/workout/SetRows';
-import { formatDate, formatDateLong, formatDuration, formatKg, formatTime, formatVolume, plural, setLabels } from '@/lib/format';
+import { formatDateLong, formatDuration, formatKg, formatTime, formatVolume, plural, setLabels } from '@/lib/format';
 import { nextTime } from '@/lib/nextTime';
 import { recordKind } from '@/lib/plans';
 import { confirm } from '@/lib/platform';
@@ -78,6 +78,7 @@ function GymWorkoutView({ workout, isNew, add }: { workout: Workout; isNew: bool
     : null;
   const numbers = exerciseNumbers(workout.exercises);
   const records = workout.prs ?? [];
+  const setCount = workoutSetCount(workout);
   const { tag } = workoutPhaseText(plans, workout);
   const about = [workout.planName, tag, workout.gameMode ? 'Game mode' : '', workout.loggedLater ? 'Added later' : ''].filter(Boolean).join(' · ');
 
@@ -98,22 +99,19 @@ function GymWorkoutView({ workout, isNew, add }: { workout: Workout; isNew: bool
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <Stack.Screen options={{ title: isNew ? 'Workout complete' : formatDate(workout.startedAt) }} />
+      <Stack.Screen options={{ title: isNew ? 'Workout complete' : formatDateLong(workout.startedAt) }} />
       <Screen edgesTop={false} bottomPad={isNew ? BOTTOM_BAR_SPACE : S.xl} contentStyle={{ gap: 14 }}>
         <View style={{ gap: 2 }}>
           <Txt v="title">{workout.name}</Txt>
-          {isNew ? (
-            <Txt>{records.length ? `Nice work: ${plural(records.length, 'new record')}.` : 'Nice work.'}</Txt>
-          ) : (
-            <Txt v="small">{formatDateLong(workout.startedAt)}</Txt>
-          )}
+          {isNew ? <Txt>{records.length ? `Nice work: ${plural(records.length, 'new record')}.` : 'Nice work.'}</Txt> : null}
           {about ? <Txt v="small">{about}</Txt> : null}
         </View>
 
         <Row align="flex-start">
-          <Figure value={formatDuration(workoutDurationMs(workout))} sub={`${formatTime(workout.startedAt)}–${formatTime(workout.startedAt + workoutDurationMs(workout))}`} />
-          <Figure value={plural(workoutSetCount(workout), 'set')} sub={formatVolume(workoutVolume(workout))} />
-          {records.length ? <Figure value={plural(records.length, 'record')} sub="open an exercise" /> : null}
+          <Figure wide value={formatDuration(workoutDurationMs(workout))} sub={`${formatTime(workout.startedAt)}–${formatTime(workout.startedAt + workoutDurationMs(workout))}`} />
+          <Figure value={String(setCount)} sub={setCount === 1 ? 'set' : 'sets'} />
+          <Figure value={formatVolume(workoutVolume(workout)).split(' ')[0]} sub={`${formatVolume(workoutVolume(workout)).split(' ')[1]} lifted`} />
+          {records.length ? <Figure value={String(records.length)} sub={records.length === 1 ? 'record' : 'records'} /> : null}
         </Row>
 
         <View>
@@ -197,9 +195,9 @@ function GymWorkoutView({ workout, isNew, add }: { workout: Workout; isNew: bool
   );
 }
 
-function Figure({ value, sub }: { value: string; sub: string }) {
+function Figure({ value, sub, wide }: { value: string; sub: string; wide?: boolean }) {
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: wide ? 1.4 : 1 }}>
       <Text style={styles.figure}>{value}</Text>
       <Txt v="small">{sub}</Txt>
     </View>

@@ -1,6 +1,8 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, EmptyState, Row, Screen, SectionTitle, Txt } from '@/components/ui';
+import { Button, EmptyState, Row, Screen, SectionTitle, Sheet, Txt } from '@/components/ui';
 import { WorkoutCard } from '@/components/WorkoutCard';
 import { formatMonth, plural } from '@/lib/format';
 import { recordKind } from '@/lib/plans';
@@ -12,6 +14,7 @@ import { C, S } from '@/theme';
 /** Every finished workout, newest first, by month. Opened from Progress. */
 export default function HistoryScreen() {
   const workouts = useStore((s) => s.workouts);
+  const [adding, setAdding] = useState(false);
 
   const groups: { month: string; items: Workout[] }[] = [];
   for (const w of workouts) {
@@ -25,16 +28,17 @@ export default function HistoryScreen() {
 
   return (
     <Screen edgesTop={false}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Txt v="small">{plural(workouts.length, 'session')} logged</Txt>
+        <Button size="pill" variant="secondary" icon="add" title="Add a past one" onPress={() => setAdding(true)} />
+      </Row>
       {workouts.length === 0 ? (
         <EmptyState
           icon="time-outline"
           title="No workouts yet"
           body="Finish your first session and it shows up here, with every set, your volume and your PRs."
         />
-      ) : (
-        <Txt v="small">{plural(workouts.length, 'session')} logged</Txt>
-      )}
-      <Button variant="secondary" icon="add" title="Add a past workout" onPress={() => void startPastFlow()} />
+      ) : null}
       {groups.map((g) => (
         <View key={g.month} style={{ gap: S.md }}>
           <SectionTitle title={g.month} right={<Txt v="caption">{plural(g.items.length, 'session')}</Txt>} />
@@ -52,6 +56,16 @@ export default function HistoryScreen() {
           </Row>
         </Row>
       ) : null}
+      <Sheet
+        visible={adding}
+        title="Add a past session"
+        actions={[
+          // The sheet has to close before a question or a page opens.
+          { label: 'Gym workout', hint: 'Tick what you did', icon: 'barbell-outline', onPress: () => setTimeout(() => void startPastFlow(), 250) },
+          { label: 'Sport session', hint: 'Length and effort', icon: 'basketball-outline', onPress: () => setTimeout(() => router.push('/log-sport'), 250) },
+        ]}
+        onClose={() => setAdding(false)}
+      />
     </Screen>
   );
 }
