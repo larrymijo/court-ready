@@ -131,20 +131,40 @@ describe('a past workout', () => {
   });
 
   it('follows its day while nothing is ticked, and keeps what was ticked after that', () => {
-    state().startPast({ startedAt: saturday, minutes: 60, planId: 'court-ready', workoutId: 'uppera' });
-    expect(incline(active()).sets).toHaveLength(3);
-    // Week 7 of Court-Ready is a lighter week.
+    // Week 7 of Court-Ready is a lighter week: here the one of Saturday the 26th.
     useStore.setState({ planState: { 'court-ready': { start: '2026-11-09' } } });
+    state().startPast({ startedAt: at('2026-12-19T17:30:00'), minutes: 60, planId: 'court-ready', workoutId: 'uppera' });
+    expect(active()).toMatchObject({ week: 6 });
+    expect(incline(active()).sets.length).toBeGreaterThan(2);
     state().setPastTime(saturday, 60);
     expect(active()).toMatchObject({ week: 7, phase: 'deload' });
     expect(incline(active()).sets).toHaveLength(2);
     const e = incline(active());
     state().tickExercise(e.id, true, [{ weight: 24, reps: 8 }, { weight: 24, reps: 8 }]);
-    state().setPastTime(at('2026-12-19T10:00:00'), 45);
-    expect(active()).toMatchObject({ week: 6, startedAt: at('2026-12-19T10:00:00'), finishedAt: at('2026-12-19T10:45:00') });
-    expect(incline(active()).sets.every((s) => s.done)).toBe(true);
+    state().setPastTime(at('2026-12-18T10:00:00'), 45);
+    expect(active()).toMatchObject({ week: 6, startedAt: at('2026-12-18T10:00:00'), finishedAt: at('2026-12-18T10:45:00') });
+    expect(incline(active()).sets.map((s) => s.done)).toEqual([true, true]);
     state().tickExercise(e.id, false);
     expect(incline(active()).sets.some((s) => s.done)).toBe(false);
+  });
+
+  it('keeps what was changed before the first tick when the day changes', () => {
+    const change = [
+      () => state().addExercises(['curl']),
+      () => state().swapExercise(incline(active()).id, 'alt_inclinemachine'),
+      () => state().removeExercise(incline(active()).id),
+      () => state().addSet(incline(active()).id),
+      () => state().setNote(incline(active()).id, 'Seat 4'),
+      () => state().renameWorkout('Hotel gym'),
+    ];
+    for (const make of change) {
+      state().startPast({ startedAt: saturday, minutes: 60, planId: 'court-ready', workoutId: 'uppera' });
+      make();
+      const { name, exercises } = active();
+      state().setPastTime(at('2026-12-25T10:00:00'), 60);
+      expect(active()).toMatchObject({ name, startedAt: at('2026-12-25T10:00:00') });
+      expect(active().exercises).toEqual(exercises);
+    }
   });
 
   it('can be another workout, that starts empty', () => {

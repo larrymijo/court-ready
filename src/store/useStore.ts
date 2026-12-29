@@ -125,7 +125,7 @@ interface State {
    * progress and has no clock. Without a workout of a plan it is an empty one. False when that isn't there.
    */
   startPast: (opts: { startedAt: number; minutes: number; planId?: string; workoutId?: string }) => boolean;
-  /** Changes when the past workout was done. Its plan's week goes along, and its sets as long as none is ticked. */
+  /** Changes when the past workout was done. Its plan's week goes along, and its sets as long as nothing was changed or ticked. */
   setPastTime: (startedAt: number, minutes: number) => void;
   /** Ticks every set of an exercise as `planned` says, or unticks them. */
   tickExercise: (workoutExerciseId: string, done: boolean, planned?: readonly SetGoal[]) => void;
@@ -417,6 +417,31 @@ export function historyOf(active: Pick<Workout, 'loggedLater' | 'startedAt'> | n
   return active?.loggedLater ? workouts.filter((w) => w.startedAt < active.startedAt) : workouts;
 }
 
+/** A workout that was done before, to enter it afterwards: as the plan had it for that day, or empty. */
+function pastWorkout(
+  { plans, activePlanId, planState, workouts, customExercises }: State,
+  { startedAt, minutes, planId, workoutId }: Parameters<State['startPast']>[0],
+): Workout | null {
+  const today = isoFromTimestamp(startedAt);
+  const plan = plans.find((p) => p.id === (planId ?? activePlanId)) ?? courtReadyPlan(plans);
+  const workout = workoutId === undefined
+    ? { id: uid(), name: 'Workout', startedAt, ...emptyWorkoutPosition(plan, planState[plan.id], today), exercises: [] }
+    : buildPlanWorkout(plan, planState[plan.id], workoutId, {
+        customExercises,
+        history: historyOf({ loggedLater: true, startedAt }, workouts),
+        today,
+        now: startedAt,
+        isActive: plan.id === activePlanId,
+      });
+  return workout && { ...workout, loggedLater: true, finishedAt: startedAt + minutes * 60_000 };
+}
+
+/** Whether two workouts have the same name, exercises and sets, whatever their ids. */
+function sameContent(a: Workout, b: Workout): boolean {
+  const content = ({ name, exercises }: Workout) => JSON.stringify([name, exercises], (key, value) => (key === 'id' ? undefined : value));
+  return content(a) === content(b);
+}
+
 function mapExercise(
   active: Workout | null,
   workoutExerciseId: string,
@@ -543,35 +568,21 @@ export const useStore = create<State>()(
         if (active) set({ active: { ...active, name } });
       },
 
-      startPast: ({ startedAt, minutes, planId, workoutId }) => {
-        const { plans, activePlanId, planState, workouts, customExercises } = get();
-        const today = isoFromTimestamp(startedAt);
-        const plan = plans.find((p) => p.id === (planId ?? activePlanId)) ?? courtReadyPlan(plans);
-        const planned = workoutId === undefined
-          ? { id: uid(), name: 'Workout', startedAt, ...emptyWorkoutPosition(plan, planState[plan.id], today), exercises: [] }
-          : buildPlanWorkout(plan, planState[plan.id], workoutId, {
-              customExercises,
-              history: historyOf({ loggedLater: true, startedAt }, workouts),
-              today,
-              now: startedAt,
-              isActive: plan.id === activePlanId,
-            });
-        if (!planned) return false;
-        set({
-          active: { ...planned, loggedLater: true, finishedAt: startedAt + minutes * 60_000 },
-          warmupChecked: [],
-          cooldownChecked: [],
-          rest: null,
-        });
+      startPast: (opts) => {
+        const active = pastWorkout(get(), opts);
+        if (!active) return false;
+        set({ active, warmupChecked: [], cooldownChecked: [], rest: null });
         return true;
       },
 
       setPastTime: (startedAt, minutes) => {
         const { active, plans, planState, activePlanId } = get();
         if (!active?.loggedLater) return;
-        const started = active.exercises.some((e) => e.sets.some((s) => s.done));
         const { planId, sessionId } = active;
-        if (!started && planId && sessionId && get().startPast({ startedAt, minutes, planId, workoutId: sessionId })) return;
+        if (planId && sessionId) {
+          const asPlanned = pastWorkout(get(), { startedAt: active.startedAt, minutes, planId, workoutId: sessionId });
+          if (asPlanned && sameContent(asPlanned, active) && get().startPast({ startedAt, minutes, planId, workoutId: sessionId })) return;
+        }
         const plan = plans.find((p) => p.id === (planId ?? activePlanId));
         const at = plan ? workoutPosition(plan, planState[plan.id], isoFromTimestamp(startedAt), plan.id === activePlanId) : {};
         set({ active: { ...active, ...(active.week !== undefined ? at : {}), startedAt, finishedAt: startedAt + minutes * 60_000 } });
