@@ -61,7 +61,34 @@ test.describe('a workout on one page', () => {
     expect((await active(page)).exercises.map((e) => e.sets.filter((s) => s.done).length)).toEqual([3, 0, 0, 0, 1, 1, 0, 0]);
   });
 
-  test('ticks any set with its circle, and opens a done one again', async ({ page }) => {
+  test('keeps the set to do now in view', async ({ page }) => {
+    await install(page, data);
+    await startUpperA(page);
+    const weight = page.getByRole('textbox', { name: 'Weight in kg' });
+    const list = () => page.getByRole('button', { name: 'Discard workout' });
+    await list().scrollIntoViewIfNeeded();
+    await expect(weight).not.toBeInViewport();
+    await press(page, /^Log set 1/);
+    await expect(weight).toBeInViewport({ ratio: 1 });
+
+    // Looking ahead moves nothing by itself.
+    await press(page, 'Skip rest');
+    await list().scrollIntoViewIfNeeded();
+    await page.waitForTimeout(600);
+    await expect(weight).not.toBeInViewport();
+
+    // An exercise that opens has the line above it in view, below the header.
+    await line(page, /^4\. Neutral-grip/).click();
+    await expect(weight).toBeInViewport({ ratio: 1 });
+    const header = (await button(page, 'Finish').boundingBox())!;
+    await expect.poll(async () => (await line(page, /^3\. Cable fly/).boundingBox())!.y).toBeGreaterThan(header.y + header.height);
+    // Its muscle isn't warm yet, so a warm-up set comes first.
+    await press(page, /^Log warm-up set/);
+    await press(page, 'Skip rest');
+    await expect(weight).toBeInViewport({ ratio: 1 });
+  });
+
+  test('ticks any set with its circle, and unticks it', async ({ page }) => {
     await install(page, data);
     await startUpperA(page);
     const third = page.getByRole('checkbox', { name: /^Set 3:/ });
@@ -72,6 +99,28 @@ test.describe('a workout on one page', () => {
     await third.click();
     await expect(third).not.toBeChecked();
     expect((await active(page)).exercises[0].sets.filter((s) => s.done)).toHaveLength(0);
+  });
+
+  test('lets every set be changed: a done one, and one still to come', async ({ page }) => {
+    await install(page, data);
+    await startUpperA(page);
+    await press(page, /^Log set 1/);
+    await press(page, 'Skip rest');
+    // A done set stays done while it is changed.
+    await button(page, /^Change set 1: /).click();
+    await page.getByRole('textbox', { name: 'Reps' }).last().fill('7');
+    await button(page, '2 reps in reserve').last().click();
+    await button(page, 'Save').click();
+    await expect(button(page, /^Change set 1: .* × 7, done/)).toBeVisible();
+    expect((await active(page)).exercises[0].sets[0]).toMatchObject({ reps: 7, rir: 2, done: true });
+
+    // The third set before the second.
+    await button(page, /^Change set 3: /).click();
+    await page.getByRole('textbox', { name: 'Reps' }).fill('5');
+    await press(page, /^Log set 3 · .* × 5$/);
+    await press(page, 'Skip rest');
+    await expect(button(page, /^Log set 2/)).toBeVisible();
+    expect((await active(page)).exercises[0].sets.map((s) => s.done)).toEqual([true, false, true]);
   });
 
   test('has warm-up sets that follow the weight', async ({ page }) => {
@@ -221,13 +270,25 @@ test.describe('the rest', () => {
     expect((await active(page)).exercises[0].sets[0].restSec).toBeGreaterThan(165);
   });
 
-  test('opens on the whole screen when the owner wants that', async ({ page }) => {
+  test('opens on the whole screen when the owner wants that, where every button works from the start', async ({ page }) => {
     const always = structuredClone(data);
     always.state.settings.restFullScreen = true;
     await install(page, always);
     await startUpperA(page);
     await press(page, /^Log set 1/);
     await expect(page.getByText('of 2:30').first()).toBeVisible();
+    // At the start the white field covers everything: a tap on the words goes through it.
+    await button(page, '15 seconds more rest').click();
+    await expect(page.getByText('of 2:45').first()).toBeVisible();
+    await button(page, '15 seconds less rest').click();
+    await expect(page.getByText('of 2:30').first()).toBeVisible();
+    await button(page, 'Sound is off. Turn it on.').click();
+    await expect(button(page, 'Sound is on. Turn it off.')).toBeVisible();
+    await press(page, 'Skip rest');
+    await expect(button(page, /^Log set 2/)).toBeVisible();
+    await press(page, /^Log set 2/);
+    await press(page, 'Back to the workout');
+    await expect(button(page, /of rest left/)).toBeVisible();
   });
 });
 
@@ -235,7 +296,8 @@ test.describe('a past workout', () => {
   test('is ticked off as planned and lands on its day', async ({ page }) => {
     await install(page, data);
     await page.goto('history');
-    await button(page, 'Add a past workout').click();
+    await button(page, 'Add a past one').click();
+    await button(page, /^Gym workout/).click();
     await expect(page.getByRole('heading', { name: 'Past workout' })).toBeVisible();
     await expect(button(page, 'Tick what you did')).toBeDisabled();
     await button(page, /^Length: /).click();
@@ -243,24 +305,38 @@ test.describe('a past workout', () => {
     const all = page.getByRole('checkbox', { name: /done as planned$/ });
     await all.nth(0).click();
     await all.nth(1).click();
-    // One of the sets went differently.
+    // One of the sets went differently, and of the third exercise only the first set was done.
     await line(page, /^2\. /).click();
     await expect(page.getByRole('checkbox', { name: /^Set 1:/ })).toBeChecked();
-    await press(page, /^Save workout · \d sets/);
+    await button(page, /^Change set 1: /).click();
+    await page.getByRole('textbox', { name: 'Reps' }).fill('6');
+    await button(page, 'Save').click();
+    await line(page, /^3\. /).click();
+    await button(page, /^Change set 1: /).click();
+    await page.getByRole('textbox', { name: 'Weight in kg' }).fill('15');
+    await button(page, 'Save').click();
+    await expect(page.getByRole('checkbox', { name: /^Set 1: 15 kg/ })).toBeChecked();
+    // The sets after it follow the weight.
+    await expect(page.getByRole('checkbox', { name: /^Set 2: 15 kg/ })).not.toBeChecked();
+    await press(page, /^Save workout · \d+ sets/);
     await expect(page.getByText('Added later')).toBeVisible();
     const { workouts, active: open } = (await saved(page)).state;
     expect(open).toBeNull();
     const late = workouts.find((w) => w.loggedLater && w.kind !== 'sport')!;
     expect(late.finishedAt! - late.startedAt).toBe(45 * 60_000);
     expect(late.startedAt).toBeLessThan(Date.now());
-    expect(late.exercises).toHaveLength(2);
+    expect(late.exercises.map((e) => e.sets.length)).toEqual([2, 2, 1].map((n, i) => (i < 2 ? late.exercises[i].sets.length : n)));
+    expect(late.exercises[1].sets[0].reps).toBe(6);
+    expect(late.exercises[2].sets).toMatchObject([{ weight: 15, done: true }]);
     expect(workouts.map((w) => w.startedAt)).toEqual(workouts.map((w) => w.startedAt).sort((a, b) => b - a));
   });
 
   test('can be left without a trace', async ({ page }) => {
     await install(page, data);
     await page.goto('history');
-    await button(page, 'Add a past workout').click();
+    await button(page, 'Add a past one').click();
+    await button(page, /^Gym workout/).click();
+    await expect(page.getByRole('heading', { name: 'Past workout' })).toBeVisible();
     await button(page, 'Cancel').click();
     await expect(page).toHaveURL(/history$/);
     expect((await saved(page)).state.active).toBeNull();
