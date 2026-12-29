@@ -9,7 +9,7 @@ import Ionicons from '@/components/Icon';
 import { SessionBar } from '@/components/sport/SessionBar';
 import { formatClock } from '@/lib/format';
 import { restDoneFeedback } from '@/lib/platform';
-import { pressOnce } from '@/lib/pressOnce';
+import { DOUBLE_TAP_MS, pressOnce } from '@/lib/pressOnce';
 import { restClock, restJustEnded, type RestClock } from '@/lib/rest';
 import { armSound, playRestDone } from '@/lib/sound';
 import { useNow } from '@/lib/useNow';
@@ -53,6 +53,21 @@ const DOCK = 72;
 /** Below this width there is no room for +15 next to what comes next. It is on the full screen too. */
 const ROOM_FOR_MORE = 320;
 
+// The timer and the button for the next set stand in the same place, and a finger is slower than a clock.
+/** So long after a rest ended a tap still means the timer: "Skip" or "+15", not the set. */
+const LATE_TAP_MS = 800;
+
+function unlessLate(action: () => void): void {
+  const { rest } = useStore.getState();
+  if (!rest || Date.now() - rest.endsAt >= LATE_TAP_MS) action();
+}
+
+/** Longer or shorter rest. The second half of a double tap on "Log" lands here too: that one changes nothing. */
+function adjust(seconds: number): void {
+  const { rest, adjustRest } = useStore.getState();
+  if (rest && Date.now() - (rest.startedAt ?? 0) >= DOUBLE_TAP_MS) adjustRest(seconds);
+}
+
 /**
  * The button at the bottom of a workout. It is as tall as the timer, so nothing jumps when one takes the
  * place of the other. `sub` is a second line: how long the rest is over.
@@ -64,7 +79,7 @@ function WorkoutButton({ title, sub, disabled, onPress }: { title: string; sub?:
       accessibilityLabel={title}
       aria-disabled={!!disabled}
       disabled={disabled}
-      onPress={() => pressOnce(onPress)}
+      onPress={() => pressOnce(() => unlessLate(onPress))}
       style={({ pressed }) => [styles.button, pressed && { opacity: 0.7 }, disabled && { opacity: 0.4 }]}>
       <Text style={styles.buttonText} numberOfLines={sub ? 1 : 2}>
         {title}
@@ -76,7 +91,6 @@ function WorkoutButton({ title, sub, disabled, onPress }: { title: string; sub?:
 
 /** The rest in the place of the Log button, so the list stays in view. Tap it for the full screen. */
 function RestDock({ clock, upNext, onExpand }: { clock: RestClock; upNext: UpNext | null; onExpand: () => void }) {
-  const adjustRest = useStore((s) => s.adjustRest);
   const clearRest = useStore((s) => s.clearRest);
   const [width, setWidth] = useState(0);
   const time = timeText(clock);
@@ -105,7 +119,7 @@ function RestDock({ clock, upNext, onExpand }: { clock: RestClock; upNext: UpNex
       </View>
       {/* The words are drawn above; these take the taps. */}
       <Pressable accessibilityRole="button" accessibilityLabel={`${time} of rest left${upNext ? `. ${upNext.title}, ${upNext.goal}` : ''}. Show it full screen.`} onPress={() => pressOnce(onExpand)} style={{ flex: 1 }} />
-      {width >= ROOM_FOR_MORE ? <Pressable accessibilityRole="button" accessibilityLabel="15 seconds more rest" onPress={() => adjustRest(15)} style={{ width: 46 }} /> : null}
+      {width >= ROOM_FOR_MORE ? <Pressable accessibilityRole="button" accessibilityLabel="15 seconds more rest" onPress={() => adjust(15)} style={{ width: 46 }} /> : null}
       <Pressable accessibilityRole="button" accessibilityLabel="Skip rest" onPress={() => pressOnce(clearRest)} style={{ width: 60 }} />
     </View>
   );
@@ -166,7 +180,6 @@ function Face({ color, clock, of, upNext, live, onShrink, height }: {
 }) {
   const settings = useStore((s) => s.settings);
   const updateSettings = useStore((s) => s.updateSettings);
-  const adjustRest = useStore((s) => s.adjustRest);
   const clearRest = useStore((s) => s.clearRest);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -207,9 +220,9 @@ function Face({ color, clock, of, upNext, live, onShrink, height }: {
       </View>
       {upNext ? <NextLines upNext={upNext} color={color} /> : null}
       <View style={styles.faceButtons}>
-        {button('15 seconds less rest', '−15', () => adjustRest(-15))}
+        {button('15 seconds less rest', '−15', () => adjust(-15))}
         {button('Skip rest', 'Skip', () => pressOnce(clearRest), true)}
-        {button('15 seconds more rest', '+15', () => adjustRest(15))}
+        {button('15 seconds more rest', '+15', () => adjust(15))}
       </View>
     </View>
   );
@@ -247,7 +260,7 @@ export function RestFullScreen({ upNext, onShrink }: { upNext: UpNext | null; on
   if (!rest || !clock) return null;
   let content: ReactNode = null;
   if (clock.left <= 0) {
-    const start = () => pressOnce(clearRest);
+    const start = () => pressOnce(() => unlessLate(clearRest));
     content = (
       <Pressable
         accessibilityRole="button"

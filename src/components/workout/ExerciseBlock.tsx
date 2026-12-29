@@ -158,6 +158,7 @@ function Block({
     ...(past ? [] : [{ label: painOpen ? 'Hide pain rating' : 'It hurts', icon: 'medkit-outline' as const, onPress: () => setPainOpen(!painOpen) }]),
     { label: noteOpen ? 'Hide note' : 'Add a note', icon: 'create-outline', onPress: () => setNoteOpen(!noteOpen) },
     { label: 'Add a set', icon: 'add', onPress: () => addSet(we.id) },
+    ...(we.skipWarmup && ladder.length > 0 && !started ? [{ label: 'Suggest warm-up sets', icon: 'flame-outline' as const, onPress: () => skipWarmup(we.id, false) }] : []),
     ...(onMoveUp ? [{ label: 'Move up', icon: 'arrow-up' as const, onPress: onMoveUp }] : []),
     ...(onMoveDown ? [{ label: 'Move down', icon: 'arrow-down' as const, onPress: onMoveDown }] : []),
     {

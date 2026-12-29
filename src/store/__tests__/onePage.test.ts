@@ -62,6 +62,9 @@ describe('a suggested warm-up set', () => {
     state().logWarmup(first.id, { weight: 14, reps: 10 });
     state().skipWarmup(first.id);
     expect(active().exercises[0]).toMatchObject({ skipWarmup: true });
+    state().skipWarmup(first.id, false);
+    expect(active().exercises[0]).toMatchObject({ skipWarmup: false });
+    state().skipWarmup(first.id);
     expect(active().exercises[0].sets.map((s) => s.type)).toEqual(['warmup', 'normal', 'normal', 'normal']);
     state().completeSet(first.id, first.sets[0].id, { weight: 22, reps: 8 });
     const id = state().finishWorkout();

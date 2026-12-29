@@ -151,8 +151,8 @@ interface State {
   addSet: (workoutExerciseId: string) => void;
   /** Logs one of the suggested warm-up sets, before the working sets, and closes the rest before it. Returns the set's id. */
   logWarmup: (workoutExerciseId: string, set: WarmupSet) => string;
-  /** Leaves out the warm-up sets of an exercise that are still to do. */
-  skipWarmup: (workoutExerciseId: string) => void;
+  /** Leaves out the warm-up sets of an exercise that are still to do, or suggests them again. */
+  skipWarmup: (workoutExerciseId: string, skip?: boolean) => void;
   removeSet: (workoutExerciseId: string, setId: string) => void;
   updateSet: (workoutExerciseId: string, setId: string, patch: Partial<WorkoutSet>) => void;
   /** Changes a set's weight, and that of the sets after it that are not done yet (same set type). */
@@ -793,12 +793,12 @@ export const useStore = create<State>()(
         return done.id;
       },
 
-      skipWarmup: (workoutExerciseId) =>
+      skipWarmup: (workoutExerciseId, skip = true) =>
         set({
           active: mapExercise(get().active, workoutExerciseId, (e) => ({
             ...e,
-            skipWarmup: true,
-            sets: e.sets.filter((s) => s.type === 'normal' || s.done),
+            skipWarmup: skip,
+            sets: skip ? e.sets.filter((s) => s.type === 'normal' || s.done) : e.sets,
           })),
         }),
 
