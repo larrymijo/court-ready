@@ -24,12 +24,11 @@ import { DISMISS_KEYBOARD } from '@/lib/keyboard';
 import { confirm, successFeedback, tapFeedback } from '@/lib/platform';
 import type { SetGoal } from '@/lib/progression';
 import { armSound } from '@/lib/sound';
-import { isWorkingSet } from '@/lib/stats';
 import type { Workout, WorkoutExercise, WorkoutSet } from '@/lib/types';
 import { useNow } from '@/lib/useNow';
 import { WARMUP_REST_SEC, type WarmupSet } from '@/lib/warmup';
 import type { WeekGaps } from '@/lib/weekGaps';
-import { currentSet, exerciseNumbers, groupsOf, hasSetsLeft, isStopped, isUnusualWeight, nextExercise, resumeAt, supersetOf } from '@/lib/workoutFlow';
+import { currentSet, exerciseNumbers, groupsOf, hasSetsLeft, isStopped, isUnusualWeight, missingFrom, nextExercise, resumeAt, supersetOf } from '@/lib/workoutFlow';
 import { cooldownOf, planWorkoutOf, warmupKindOf, warmupMark, workoutPhaseText } from '@/lib/workoutPlan';
 import { useExerciseLookup } from '@/store/useExerciseLookup';
 import { useStore } from '@/store/useStore';
@@ -169,17 +168,11 @@ export default function WorkoutScreen() {
   };
 
   /** A slip of the finger would become a record and next time's goal: 220 kg instead of 22. */
-  const isMeant = async (p: ExercisePlan, e: WorkoutExercise, weight: number | null, warmup: boolean) => {
-    const lifted = [...(p.last?.sets ?? []), ...e.sets.filter(isWorkingSet)].map((s) => s.weight ?? 0);
-    const usual = lifted.length ? Math.max(...lifted) : null;
-    if (!isUnusualWeight(weight, usual, p.ex.increment, warmup)) return true;
+  const isMeant = async (p: ExercisePlan, weight: number | null, warmup: boolean) => {
+    if (!isUnusualWeight(weight, p.usual, p.ex.increment, warmup)) return true;
     const text = `${formatKg(weight!)} kg`;
-    return ask(`${text}?`, `You usually lift about ${formatKg(usual!)} kg.`, [{ label: `Log ${text}`, value: true }, { label: 'Change it', value: false, kind: 'main' }], false);
+    return ask(`${text}?`, `You usually lift about ${formatKg(p.usual!)} kg.`, [{ label: `Log ${text}`, value: true }, { label: 'Change it', value: false, kind: 'main' }], false);
   };
-
-  /** A weighted lift needs its weight; 0 is fine for an empty machine. */
-  const missingFrom = (p: ExercisePlan, goal: SetGoal) =>
-    p.ex.tracking === 'weight_reps' && p.ex.equipment !== 'bodyweight' && goal.weight == null ? 'Enter the weight' : !goal.reps ? 'Enter the reps' : null;
 
   const rested = (e: WorkoutExercise, p: ExercisePlan, setId: string, seconds: number, warmup: boolean) => {
     if (past || !settings.restTimer || seconds <= 0) return;
@@ -189,10 +182,10 @@ export default function WorkoutScreen() {
 
   const onLog = async (e: WorkoutExercise, p: ExercisePlan, set: WorkoutSet, goal: SetGoal) => {
     const warmup = set.type === 'warmup';
-    if (missingFrom(p, goal)) return open(e.id, set.id);
+    if (missingFrom(p.ex, goal)) return open(e.id, set.id);
     // A browser only lets a tap switch the sound on, so not after the question.
     if (!past && settings.restTimer && settings.restSound) armSound();
-    if (!(await isMeant(p, e, goal.weight, warmup))) return;
+    if (!(await isMeant(p, goal.weight, warmup))) return;
     tapFeedback();
     const seconds = completeSet(e.id, set.id, goal);
     const after = useStore.getState().active?.exercises ?? [];
@@ -225,7 +218,7 @@ export default function WorkoutScreen() {
   const goal = plan && at >= 0 ? plan.planned[at] : undefined;
   const labels = we ? setLabels(we.sets) : [];
   const step = we && !isStopped(we) ? plan?.warmups[0] : undefined;
-  const missing = plan && goal && !step ? missingFrom(plan, goal) : null;
+  const missing = plan && goal && !step ? missingFrom(plan.ex, goal) : null;
   const firstOpen = exercises.find((e) => hasSetsLeft(e) && e.id !== we?.id);
   const countOf = we ? we.sets.filter((s) => s.type === 'normal').length : 0;
 
@@ -408,7 +401,7 @@ function ClosedExercise({ we, workout, number, superset, past, onPress }: {
             aria-checked={done}
             accessibilityLabel={`${plan.ex.name}, done as planned`}
             // Without a weight there is no plan to follow: it has to be entered.
-            onPress={() => (plan.planned.some((p) => !p.reps || (p.weight == null && plan.ex.tracking === 'weight_reps' && plan.ex.equipment !== 'bodyweight')) ? onPress() : tickExercise(we.id, !done, plan.planned))}
+            onPress={() => (plan.planned.some((p) => missingFrom(plan.ex, p)) ? onPress() : tickExercise(we.id, !done, plan.planned))}
             style={({ pressed }) => [styles.tick, pressed && { opacity: 0.7 }]}>
             <Check done={done} size={26} />
           </Pressable>

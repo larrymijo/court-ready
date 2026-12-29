@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
   badgeNow: { backgroundColor: C.text, borderColor: C.text },
   badgeText: { ...T.secondary, lineHeight: 16, fontWeight: '700', color: C.text },
   warmup: { paddingBottom: S.sm },
-  warmupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: SIZE.touch, marginTop: -4 },
+  warmupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: SIZE.touch },
   skip: { height: SIZE.touch, minWidth: SIZE.touch, paddingHorizontal: S.sm, marginRight: -S.sm, justifyContent: 'center' },
   chips: { flexDirection: 'row', gap: 6 },
   chip: { flex: 1, minWidth: 0, height: 48, borderRadius: R.small, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: C.control, alignItems: 'center', justifyContent: 'center' },

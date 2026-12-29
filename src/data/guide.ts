@@ -39,7 +39,7 @@ export const ARTICLES: Article[] = [
         t: 'steps',
         items: [
           '**Train close to failure.** Most sets end 1–2 reps before you couldn’t do another ([[rir|RIR 1–2]]). Easy sets don’t build much muscle.',
-          '**Add reps, then weight.** Every session, try to beat last time by one rep or a little weight. The app shows last time’s numbers on every set.',
+          '**Add reps, then weight.** Every session, try to beat last time by one rep or a little weight. The app shows what you did and fills in what to aim for.',
           '**Do enough sets.** About 10–16 hard sets per muscle per week. Chest gets the most, because it’s your priority.',
           '**Full range, slow lowering.** Lower each rep in 2–3 seconds and get a good stretch — in a range that doesn’t hurt.',
           '**Rest properly.** 2–3 minutes between sets of big lifts. Sleep 7–9 hours.',
@@ -424,7 +424,7 @@ export const ARTICLES: Article[] = [
       { t: 'h', text: 'Ramp-up sets' },
       {
         t: 'p',
-        text: 'Before the first exercise of the day, work up to your working weight. These sets shouldn’t tire you. Rest about 60 s between them. The app calculates them from your working weight. Later in the session, the first big lift for a muscle you haven’t trained yet gets two lighter sets: about 60% × 6 and 80% × 3.',
+        text: 'Before the first exercise of the day, work up to your working weight. These sets shouldn’t tire you. Rest about 60 s between them. The app puts them above your first set and works them out from its weight. A barbell starts with the empty bar × 10 and gets more steps the heavier it is. Later in the session, the first big lift for a muscle you haven’t trained yet gets two lighter sets: about 60% × 6 and 80% × 3.',
       },
       {
         t: 'table',

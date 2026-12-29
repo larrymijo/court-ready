@@ -3,9 +3,11 @@ import { StyleSheet, View } from 'react-native';
 
 import { NumberStepper } from '@/components/sport/NumberStepper';
 import { Button, Chip, Row, Sheet, Txt } from '@/components/ui';
+import { formatKg } from '@/lib/format';
 import type { ExerciseDef, WorkoutSet } from '@/lib/types';
+import { isUnusualWeight, missingFrom } from '@/lib/workoutFlow';
 import type { SetCorrection } from '@/store/useStore';
-import { S } from '@/theme';
+import { C, S } from '@/theme';
 
 const RIR = [0, 1, 2, 3];
 
@@ -14,6 +16,7 @@ export function CorrectSetSheet({
   ex,
   set,
   title,
+  usual,
   onSave,
   onDelete,
   onClose,
@@ -22,6 +25,8 @@ export function CorrectSetSheet({
   set: Pick<WorkoutSet, 'type' | 'weight' | 'reps' | 'rir'>;
   /** "Low-incline dumbbell press, set 2". */
   title: string;
+  /** What is usually lifted. A new weight far from it is asked about once. */
+  usual: number | null;
   onSave: (correction: SetCorrection) => void;
   /** Missing for a new set. */
   onDelete?: () => void;
@@ -30,7 +35,10 @@ export function CorrectSetSheet({
   const [weight, setWeight] = useState(set.weight);
   const [reps, setReps] = useState(set.reps);
   const [rir, setRir] = useState(set.rir);
+  const [askedAbout, setAskedAbout] = useState<number | null>(null);
   const weighted = ex.tracking === 'weight_reps';
+  const unusual = weight !== set.weight && isUnusualWeight(weight, usual, ex.increment, set.type === 'warmup');
+  const asking = unusual && askedAbout === weight;
   return (
     <Sheet visible title={title} onClose={onClose}>
       <View style={styles.body}>
@@ -82,7 +90,16 @@ export function CorrectSetSheet({
             </Row>
           </Row>
         ) : null}
-        <Button title="Save" disabled={!reps} onPress={() => onSave({ weight, reps, rir })} />
+        {asking ? (
+          <Txt color={C.text} aria-live="polite" style={{ textAlign: 'center' }}>
+            You usually lift about {formatKg(usual!)} kg.
+          </Txt>
+        ) : null}
+        <Button
+          title={asking ? `Save ${formatKg(weight!)} kg` : 'Save'}
+          disabled={!!missingFrom(ex, { weight, reps })}
+          onPress={() => (unusual && !asking ? setAskedAbout(weight) : onSave({ weight, reps, rir }))}
+        />
         {onDelete ? <Button variant="danger" title="Delete this set" onPress={onDelete} style={{ alignSelf: 'center' }} /> : null}
       </View>
     </Sheet>

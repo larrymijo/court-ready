@@ -21,7 +21,7 @@ import { isWorkingSet } from '@/lib/stats';
 import { easierSwaps, swapsFor, TOP_SWAPS } from '@/lib/suggest';
 import type { Workout, WorkoutExercise, WorkoutSet } from '@/lib/types';
 import type { WarmupSet } from '@/lib/warmup';
-import { isStopped, PAIN_CAREFUL, PAIN_STOP } from '@/lib/workoutFlow';
+import { isStopped, missingFrom, PAIN_CAREFUL, PAIN_STOP } from '@/lib/workoutFlow';
 import { planItemOf, planWorkoutOf } from '@/lib/workoutPlan';
 import { useStore, type SetCorrection } from '@/store/useStore';
 import { C, R, S, T } from '@/theme';
@@ -90,7 +90,7 @@ function Block({
   onMoveUp,
   onMoveDown,
 }: Parameters<typeof ExerciseBlock>[0] & { plan: ExercisePlan }) {
-  const { ex, last, otherRangeSince, targets, planned, warmups } = plan;
+  const { ex, last, otherRangeSince, targets, planned, ladder, warmups } = plan;
   const ctx = useSuggestContext(workout);
   const plans = useStore((s) => s.plans);
   const remembered = useStore((s) => s.settings.restByExercise[we.exerciseId]);
@@ -194,7 +194,8 @@ function Block({
             weight: planned[i].weight ?? 0,
             reps: planned[i].reps ?? 0,
             done: s.done,
-            onPress: () => (s.done ? uncompleteSet(we.id, s.id) : onLog(plan, s, planned[i])),
+            // Unticked, a suggested one is a suggestion again.
+            onPress: () => (!s.done ? onLog(plan, s, planned[i]) : ladder.length > 0 ? removeSet(we.id, s.id) : uncompleteSet(we.id, s.id)),
           }]
         : [],
     ),
@@ -203,6 +204,8 @@ function Block({
   const openWarmup = open?.type === 'warmup' ? open : undefined;
 
   const tick = (set: WorkoutSet, goal: SetGoal) => {
+    // A past workout has no set that is open, so the sheet asks for what is missing.
+    if (!set.done && past && missingFrom(ex, goal)) return setChanging(set.id);
     if (!set.done) return onLog(plan, set, goal);
     onActivate();
     uncompleteSet(we.id, set.id);
@@ -299,7 +302,7 @@ function Block({
       {offerEasier ? (
         <Pressable accessibilityRole="button" onPress={() => setSwapMenu(true)} style={({ pressed }) => [styles.easier, pressed && { opacity: 0.7 }]}>
           <Ionicons name="swap-horizontal" size={20} color={C.text} />
-          <Text style={styles.easierText}>It hurt last time: see easier swaps</Text>
+          <Text style={styles.easierText}>{reason ? 'See easier swaps' : 'It hurt last time: see easier swaps'}</Text>
           <Ionicons name="chevron-forward" size={18} color={C.textFaint} />
         </Pressable>
       ) : null}
@@ -400,6 +403,7 @@ function Block({
           key={changed.id}
           ex={ex}
           set={{ ...changed, ...planned[we.sets.indexOf(changed)] }}
+          usual={plan.usual}
           title={`${ex.name}, ${changed.type === 'warmup' ? 'warm-up' : `set ${labels[we.sets.indexOf(changed)]}`}`}
           onSave={(values) => saveChange(changed, values)}
           onDelete={we.sets.length > 1 ? () => {

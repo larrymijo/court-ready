@@ -13,9 +13,10 @@ import { formatDateLong, formatDuration, formatKg, formatTime, formatVolume, plu
 import { nextTime } from '@/lib/nextTime';
 import { recordKind } from '@/lib/plans';
 import { confirm } from '@/lib/platform';
-import { workoutDurationMs, workoutSetCount, workoutVolume } from '@/lib/stats';
-import type { PR, Workout, WorkoutExercise } from '@/lib/types';
-import { exerciseNumbers } from '@/lib/workoutFlow';
+import { lastPerformance } from '@/lib/progression';
+import { isWorkingSet, workoutDurationMs, workoutSetCount, workoutVolume } from '@/lib/stats';
+import type { PR, Workout, WorkoutExercise, WorkoutSet } from '@/lib/types';
+import { exerciseNumbers, usualWeight } from '@/lib/workoutFlow';
 import { workoutPhaseText } from '@/lib/workoutPlan';
 import { useExerciseLookup } from '@/store/useExerciseLookup';
 import { useStore } from '@/store/useStore';
@@ -92,6 +93,9 @@ function GymWorkoutView({ workout, isNew, add }: { workout: Workout; isNew: bool
   const chosen = workout.exercises.find((e) => e.id === editing?.exercise);
   const chosenSet = chosen?.sets.find((s) => s.id === editing?.set);
   const added = add ? lookup.find(add) : undefined;
+  /** What a corrected or added set is compared with: the workout before, and the other sets of this one. */
+  const usualOf = (exerciseId: string, others: readonly WorkoutSet[]) =>
+    usualWeight([...(lastPerformance(exerciseId, workouts.filter((w) => w.startedAt < workout.startedAt))?.sets ?? []), ...others.filter(isWorkingSet)]);
   const close = () => {
     setEditing(null);
     if (add) router.setParams({ add: undefined });
@@ -155,6 +159,7 @@ function GymWorkoutView({ workout, isNew, add }: { workout: Workout; isNew: bool
           key={editing?.set ?? 'new'}
           ex={lookup.get(chosen.exerciseId)}
           set={chosenSet ?? { ...chosen.sets[chosen.sets.length - 1], type: 'normal', rir: null }}
+          usual={usualOf(chosen.exerciseId, chosen.sets.filter((s) => s !== chosenSet))}
           title={`${lookup.get(chosen.exerciseId).name}, ${!chosenSet ? 'new set' : chosenSet.type === 'warmup' ? 'warm-up' : `set ${setLabels(chosen.sets)[chosen.sets.indexOf(chosenSet)]}`}`}
           onSave={(values) => {
             if (chosenSet) correctSet(workout.id, chosen.id, chosenSet.id, values);
@@ -178,6 +183,7 @@ function GymWorkoutView({ workout, isNew, add }: { workout: Workout; isNew: bool
           key={added.id}
           ex={added}
           set={{ type: 'normal', weight: null, reps: null, rir: null }}
+          usual={usualOf(added.id, [])}
           title={`${added.name}, set 1`}
           onSave={(values) => {
             addExerciseTo(workout.id, added.id, values);
