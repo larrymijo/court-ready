@@ -2,14 +2,14 @@
 
 The plan in use since 28 Dec 2026. The first roadmap ([polish-plan.md](polish-plan.md)) is finished: phases 0 to 10 are live and phase 11 was dropped. That file stays as it is, because the code refers to its rules by phase and section.
 
-**Status on 29 Dec 2026.** Step 1 is on the beta copy (version 1.1.1). The owner tried 1.1.0: everything works, and the fit on the iPhone's home screen was corrected after that. Step 2 is on the beta copy since 29 Dec 2026 (version 1.2.0), for the owner to train with. Neither is on `main`. Step 3 waits for a decision.
+**Status on 29 Dec 2026.** Steps 1 and 2 are live: version 1.2.0 is on `main` and on the beta copy. Step 3 is put off, so the app stays a web app for now; it stands as a to-do under [Later](#later). Steps 4 and 5 are open and start when the owner asks for them.
 
 ## What you asked for and where it lands
 
 | You asked for | Step |
 |---|---|
-| Fix what the audit of 28 Dec found | 1, and 2 (add a past workout), 3 (more room for data), 5 (photos) |
-| A notification and a vibration when the rest is over while the app isn't on screen, and a widget on the locked iPhone | 3 |
+| Fix what the audit of 28 Dec found | 1, and 2 (add a past workout), 5 (photos). More room for data comes with 3 |
+| A notification and a vibration when the rest is over while the app isn't on screen, and a widget on the locked iPhone | 3, later |
 | A better exercise search | 1 |
 | Add exercises to a workout that has started | 1 |
 | An idle workout: ask after 1 hour, finish by itself after 3 | 1 |
@@ -23,9 +23,9 @@ The plan in use since 28 Dec 2026. The first roadmap ([polish-plan.md](polish-pl
 |---|---|---|---|---|
 | 1. Safe and correct | Your data is protected, advice is right, search finds things, workouts can be added to and corrected | Large | | No |
 | 2. The workout on one page | Every exercise and set in one list, a new timer, warm-up sets built in, past workouts | Large | | Yes, one setting |
-| 3. The rest timer on the lock screen | An iPhone app with a countdown on the locked phone, a notification and a vibration | Large | Your decision, an Apple developer account | No, it moves with a backup |
 | 4. Simpler screens | Fewer words and one clear action on every screen | Medium | 2 | No |
 | 5. Photos | A photo loop for the exercises you do | Medium | | No |
+| Later: 3. The rest timer on the lock screen | An iPhone app with a countdown on the locked phone, a notification and a vibration | Large | Put off on 29 Dec 2026. An Apple developer account | No, it moves with a backup |
 
 One step is released at a time, each tried on the beta copy first.
 
@@ -108,26 +108,6 @@ Weights are rounded to what the equipment has. The rest after a warm-up set is o
 
 Done when: you can train a whole session, supersets and an added exercise included, without leaving the page.
 
-## Step 3. The rest timer on the lock screen
-
-**The decision.** A web app on an iPhone can't do this by itself. iOS stops it when it isn't on screen, and it has no scheduled notifications, no vibration and nothing on the lock screen. There are two ways:
-
-| | A. An iPhone app (recommended) | B. The web app with a small server |
-|---|---|---|
-| Countdown on the lock screen and in the Dynamic Island | Yes | No |
-| Notification when the rest is over | Yes, made on the phone | Yes, sent over the internet |
-| Vibration on the locked phone | Yes, as the iPhone is set | Yes, as the iPhone is set |
-| Works without internet in the gym | Yes | No |
-| Nothing leaves your phone | Stays true | The server learns when you rest |
-| Room for your data | Plenty | About 5 MB, as now |
-| Cost | Apple Developer Program, about $99 a year | Free or nearly |
-
-The app is the same code. It is built in Expo's cloud from a Windows PC, no Mac needed, and needs iOS 16.4 or later. The web app stays for Android and computers. Your data moves over once with a backup.
-
-Work for A: a build profile for the iPhone in `eas.json`; the countdown with `expo-widgets`; the notification with `expo-notifications`, planned when a rest starts and taken back when it is skipped; haptics with `expo-haptics`; a guided move of the data; a trial next to the web app before you switch.
-
-Done when: with the phone locked in your pocket, the rest counts down on the lock screen and the phone vibrates at zero, in airplane mode too.
-
 ## Step 4. Simpler screens
 
 Words you see before scrolling, measured with a year of made-up training:
@@ -160,7 +140,33 @@ Three of the 28 exercises in Court-Ready have a photo loop, and 16 of all 145. P
 
 Done when: every exercise in the plans you use has a loop, or a note why there is no good one.
 
-## Later, not scheduled
+## Later
+
+### To do: step 3, the rest timer on the lock screen
+
+Put off by the owner on 29 Dec 2026. Until then the rest timer rings while the app is open, and the screen stays on during a workout.
+
+**The decision that comes first.** A web app on an iPhone can't do this by itself. iOS stops it when it isn't on screen, and it has no scheduled notifications, no vibration and nothing on the lock screen. There are two ways:
+
+| | A. An iPhone app (recommended) | B. The web app with a small server |
+|---|---|---|
+| Countdown on the lock screen and in the Dynamic Island | Yes | No |
+| Notification when the rest is over | Yes, made on the phone | Yes, sent over the internet |
+| Vibration on the locked phone | Yes, as the iPhone is set | Yes, as the iPhone is set |
+| Works without internet in the gym | Yes | No |
+| Nothing leaves your phone | Stays true | The server learns when you rest |
+| Room for your data | Plenty | About 5 MB, as now |
+| Cost | Apple Developer Program, about $99 a year | Free or nearly |
+
+**A in short.** The app is the same code. It is built in Expo's cloud from a Windows PC, no Mac needed, and needs iOS 16.4 or later. The web app stays for Android and computers. Your data moves over once with a backup.
+
+Its work: a build profile for the iPhone in `eas.json`; the countdown with `expo-widgets`; the notification with `expo-notifications`, planned when a rest starts and taken back when it is skipped; haptics with `expo-haptics`; a guided move of the data; a trial next to the web app before you switch.
+
+**B in short.** When a set is logged, the app tells the server when the rest ends. At zero the server sends a notification with the next set, which also shows on the locked phone. The phone must be online at both moments. Apple delivers the notification: that normally takes seconds, but there are reports of [late](https://developer.apple.com/forums/thread/823102) and [lost](https://bugs.webkit.org/show_bug.cgi?id=319865) ones. The server knows when you rest and the text of the notification, not your training.
+
+Done when, for A: with the phone locked in your pocket, the rest counts down on the lock screen and the phone vibrates at zero, in airplane mode too.
+
+### Not scheduled
 
 - Steps, weight and sleep from Apple Health, and sport sessions from a watch. Possible once there is an iPhone app.
 - Help when a lift is stuck for weeks.
