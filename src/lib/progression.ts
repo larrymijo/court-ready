@@ -94,9 +94,9 @@ export interface SetGoal {
 
 /**
  * start: never done. increase: more weight. decrease: less weight. return: lighter after a break.
- * harder: bodyweight reps at the top. repeat: the same weight.
+ * harder: bodyweight reps at the top. hold: no more weight because of pain. repeat: the same weight.
  */
-export type TargetKind = 'start' | 'increase' | 'decrease' | 'return' | 'harder' | 'repeat';
+export type TargetKind = 'start' | 'increase' | 'decrease' | 'return' | 'harder' | 'hold' | 'repeat';
 
 export interface ExerciseTargets {
   kind: TargetKind;
@@ -232,7 +232,7 @@ export function exerciseTargets(
   if (pain >= 4) {
     const weight = keep === null ? null : stepDown(ex, keep);
     return {
-      kind: weight !== keep ? 'decrease' : 'repeat',
+      kind: weight !== keep ? 'decrease' : 'hold',
       weight,
       sets: goals(weight, () => repsMin),
       reason: `Pain ${pain}/10 last time: go lighter, use a shorter range, or swap.`,
@@ -286,7 +286,7 @@ export function exerciseTargets(
     );
   if ((allTop || tooEasy) && ex.increment > 0) {
     if (pain >= 3) {
-      return { kind: 'repeat', weight: keep, sets: goals(keep, () => repsMax), reason: `Pain ${pain}/10 last time: don’t add weight yet.` };
+      return { kind: 'hold', weight: keep, sets: goals(keep, () => repsMax), reason: `Pain ${pain}/10 last time: don’t add weight yet.` };
     }
     const weight = stepUp(ex, top);
     const load = ex.equipment === 'bodyweight' ? `+${formatKg(weight)} kg on a belt` : `${formatKg(weight)} kg`;

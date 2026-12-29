@@ -149,7 +149,8 @@ describe('exerciseTargets', () => {
   it("follows the guide's pain rules: 3 adds no weight, 4 or more goes lighter", () => {
     const top: Past['sets'] = [[22, 10], [22, 10], [22, 10]];
     expect(targetsAfter([{ days: 7, sets: top, pain: 2 }]).kind).toBe('increase');
-    expect(targetsAfter([{ days: 7, sets: top, pain: 3 }])).toMatchObject({ kind: 'repeat', weight: 22 });
+    // Not just "repeat": the reason has to be told.
+    expect(targetsAfter([{ days: 7, sets: top, pain: 3 }])).toMatchObject({ kind: 'hold', weight: 22 });
     expect(targetsAfter([{ days: 7, sets: top, pain: 5 }])).toMatchObject({ kind: 'decrease', weight: 20 });
   });
 
