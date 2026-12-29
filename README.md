@@ -1,31 +1,47 @@
 # Hybrid
 
-A workout tracker for people who lift and play a sport. It plans the week around your matches, fills in every set from
-what you did last time, and says why.
+**An app to log and track your workouts.** Plan your week, log your sets in the gym and see how you get stronger. It
+also supports some sports: volleyball, basketball, football and running count in the same week as your gym days.
 
-It runs on iPhone, Android and the computer as a web app, works offline and keeps all your data on your own device.
-It's built with Expo (React Native and TypeScript).
+- It fills in every set from what you did last time, and says why.
+- It runs on iPhone, Android and the computer, and works without internet.
+- There is no account, and your data stays on your own device.
+
+**[Open Hybrid](https://larrymijo.github.io/court-ready/)** · [Add it to your home screen](#add-it-to-your-home-screen)
+
+**Updates are based on your feedback.** Is something missing, or does something not work?
+[Open an issue](https://github.com/larrymijo/court-ready/issues/new) and say what you would change. You need a free
+GitHub account for that.
 
 <p>
-  <img src="docs/screenshots/today.png" width="200" alt="Today: week of the plan, the week's days and today's session" />
-  <img src="docs/screenshots/workout.png" width="200" alt="A workout on one page: warm-up sets, the set to do now and every exercise still to come" />
-  <img src="docs/screenshots/timer.png" width="200" alt="The rest timer in the place of the Log button, with what comes next" />
-  <img src="docs/screenshots/swap.png" width="200" alt="Swapping an exercise: the best matches first, each with a reason" />
-  <img src="docs/screenshots/end.png" width="200" alt="After the last set: an extra exercise for a muscle that is below plan this week, and the cool-down" />
-  <img src="docs/screenshots/routine.png" width="200" alt="A workout of the plan with targets and coaching cues" />
-  <img src="docs/screenshots/exercise.png" width="200" alt="Exercise technique: setup, how to do it, what to avoid" />
-  <img src="docs/screenshots/progress.png" width="200" alt="Progress: totals, most trained muscles and training days" />
-  <img src="docs/screenshots/guide.png" width="200" alt="The training guide inside the app" />
+  <img src="docs/screenshots/today.png" width="160" alt="Today: week of the plan, the week's days and today's session" />
+  <img src="docs/screenshots/workout.png" width="160" alt="A workout on one page: warm-up sets, the set to do now and every exercise still to come" />
+  <img src="docs/screenshots/timer.png" width="160" alt="The rest timer in the place of the Log button, with what comes next" />
+  <img src="docs/screenshots/progress.png" width="160" alt="Progress: totals, most trained muscles and training days" />
 </p>
 
-## Get it on your phone
+## Add it to your home screen
 
-Open **https://larrymijo.github.io/court-ready/**
+Hybrid isn't in an app store. Open it once in your browser and add it to your home screen. From then on it opens full
+screen like any other app, also without internet.
 
-- **iPhone:** in Safari, tap **Share**, then **Add to Home Screen**.
-- **Android:** in Chrome, open the **⋮** menu, then **Add to Home screen**.
+**iPhone**
 
-It opens full screen like any app and works without internet once it has loaded.
+1. Open https://larrymijo.github.io/court-ready/ in **Safari** or **Chrome**.
+2. Tap the **Share** button <img src="docs/icons/share.svg" height="18" align="top" alt="" />, the square with an arrow
+   pointing up. In Chrome it's next to the address. In Safari it's at the bottom, or behind the **•••** button.
+3. Tap **View More**, then **Add to Home Screen**. On an older iPhone, scroll down to find it.
+4. If you see the switch **Open as Web App**, leave it on. Tap **Add**.
+
+**Android**
+
+1. Open https://larrymijo.github.io/court-ready/ in **Chrome**.
+2. Tap **⋮** at the top right.
+3. Tap **Add to Home screen**, then **Install**.
+
+**Do this before you log your first workout,** and open Hybrid from your home screen from then on. On an iPhone the app
+on the home screen keeps its own data, apart from the browser. In a browser tab your workouts are also less safe: Safari
+can delete what a website saved when you haven't opened it for a week.
 
 **Back up now and then.** Your workouts are stored in the app on your phone, so they go when you delete it. **Settings →
 Export backup** saves a file you can keep anywhere. Today reminds you a week after the first workout that isn't in one.
@@ -34,6 +50,14 @@ Export backup** saves a file you can keep anywhere. Today reminds you a week aft
 a short sound, and the screen stays on during a workout.
 
 ## What's inside
+
+<p>
+  <img src="docs/screenshots/routine.png" width="160" alt="A workout of the plan with targets and coaching cues" />
+  <img src="docs/screenshots/swap.png" width="160" alt="Swapping an exercise: the best matches first, each with a reason" />
+  <img src="docs/screenshots/end.png" width="160" alt="After the last set: an extra exercise for a muscle that is below plan this week, and the cool-down" />
+  <img src="docs/screenshots/exercise.png" width="160" alt="Exercise technique: setup, how to do it, what to avoid" />
+  <img src="docs/screenshots/guide.png" width="160" alt="The training guide inside the app" />
+</p>
 
 **Plan**
 
@@ -86,7 +110,7 @@ web app).
 
 ## Development
 
-You need [Node.js](https://nodejs.org) 22.13 or newer.
+Hybrid is built with Expo (React Native and TypeScript). You need [Node.js](https://nodejs.org) 22.13 or newer.
 
 ```bash
 npm install
